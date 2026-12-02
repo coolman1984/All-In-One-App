@@ -318,7 +318,7 @@ namespace StickyPro
                 case "uia_action": return UiaActionTool(a);
                 case "sessions_spawn": return SessionsSpawnTool(a);
                 case "sessions_status": return J(SubagentRunner.Status(S(a, "jobId"), I(a, "limit", 20)));
-                case "project_list": case "project_switch": case "project_save": return RunProjectTool(tool, a);
+                case "project_list": case "project_switch": case "project_save": case "workbench_open": case "workbench_diff": return RunProjectTool(tool, a);
                 case "mail_folders": return J(MailApi.Folders(B(a, "refresh") == true));
                 case "mail_search": return J(MailApi.Search(S(a, "query"), S(a, "folder"), I(a, "limit", 20), I(a, "index_recent", 0)));
                 case "mail_read": return J(MailApi.Read(S(a, "path"), I(a, "max_chars", 20000)));

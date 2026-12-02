@@ -27,11 +27,48 @@ namespace StickyPro
                     "folder|string|Primary root", "extra_folders|array|Additional roots", "aliases|array|Alternate names", "tags|array|Associated tags",
                     "pinned_files|array|Pinned paths", "task_list|string|Associated task list", "pinned|boolean|Pin the project",
                     "layout_id|string|Selected layout", "last_chat_id|string|Last selected chat", "last_workbench_file|string|Last open file" }));
+            tools.Add(T("workbench_open", "Open a Workbench file", "Open editable UTF-8 text at a one-based line in the built-in editor.", false,
+                new[] { "path|string|Full path or path relative to the active project", "line|integer|One-based line" }, "path"));
+            tools.Add(T("workbench_diff", "Read a project diff", "Return the project or file diff with Git status, or a snapshot comparison if Git is unavailable.", true,
+                new[] { "project_id|string|Project ID (defaults to active project)", "path|string|Optional file path" }));
         }
 
         static string RunProjectTool(string tool, Dictionary<string, object> args)
         {
             ProjectStore.LoadAsync().GetAwaiter().GetResult();
+            if (tool == "workbench_open")
+            {
+                string path = S(args, "path");
+                int line = I(args, "line", 0);
+                try
+                {
+                    System.Threading.Tasks.Task<string> opened = null;
+                    UI(() =>
+                    {
+                        var main = App.I == null ? null : App.I.MainView;
+                        if (main == null && App.I != null) { App.I.ShowMain("workbench"); main = App.I.MainView; }
+                        if (main == null) main = Application.OpenForms.OfType<MainForm>().FirstOrDefault(f => !f.IsDisposed);
+                        if (main == null) throw new InvalidOperationException("Open All in One to use the Workbench editor.");
+                        opened = main.OpenWorkbenchFile(path, line);
+                        return "";
+                    });
+                    return J(new { ok = true, path = opened.GetAwaiter().GetResult(), line = line });
+                }
+                catch (Exception ex) { return J(new { ok = false, error = ex.Message }); }
+            }
+            if (tool == "workbench_diff")
+            {
+                string projectId = S(args, "project_id");
+                var profile = projectId.Length == 0 ? ProjectStore.Active : ProjectStore.Find(projectId);
+                if (profile == null && projectId.Length > 0)
+                {
+                    ProjectStore.DiscoverAsync().GetAwaiter().GetResult();
+                    profile = ProjectStore.Find(projectId);
+                }
+                if (profile == null) return J(new { ok = false, error = "Select or specify a known project." });
+                try { return J(new { ok = true, project_id = profile.Id, diff = GitDiff.Read(profile.Folder, S(args, "path")) }); }
+                catch (Exception ex) { return J(new { ok = false, error = ex.Message }); }
+            }
             if (tool == "project_list")
             {
                 ProjectStore.DiscoverAsync().GetAwaiter().GetResult();

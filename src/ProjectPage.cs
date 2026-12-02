@@ -22,6 +22,7 @@ namespace StickyPro
         readonly TabControl slots;
         readonly ListBox chats, tasks, notes, files;
         readonly Panel chatHost;
+        readonly TabPage workbenchSlot, diffSlot;
         readonly TextBox command;
         readonly Button edit, newChat;
         ProjectProfile current;
@@ -116,6 +117,9 @@ namespace StickyPro
             terminal.Controls.Add(terminalStatus);
             terminal.Controls.Add(runBar);
             terminal.Controls.Add(command);
+            workbenchSlot = NewSlot("Workbench");
+            diffSlot = NewSlot("Diff");
+            bar.Controls.Add(Ui.Btn("Open workbench", delegate { main.ShowPage("workbench"); }));
             slots.SelectedIndexChanged += delegate { if (!setting) ActivateSlot(); };
 
             Controls.Add(empty);
@@ -256,7 +260,34 @@ namespace StickyPro
                 case 1: RefreshWork(); break;
                 case 2: LoadFiles(); break;
                 case 3: terminalStatus.Text = current.Folder.Length == 0 ? "Set a project folder to open its terminal." : current.Folder; break;
+                case 4: HostEditor(workbenchSlot, main.ProjectWorkbench()); break;
+                case 5:
+                    var diff = main.ProjectWorkbench().DiffPanel;
+                    HostEditor(diffSlot, diff);
+                    diff.RefreshDiff(null);
+                    break;
             }
+        }
+
+        static void HostEditor(Control host, Control editor)
+        {
+            if (editor.Parent == host) return;
+            host.Controls.Add(editor);
+            Ui.Theme(editor);
+        }
+
+        public void SelectWorkbench() { slots.SelectedTab = workbenchSlot; }
+
+        public void SendFile(string path, string diff)
+        {
+            if (current == null) { main.Status("Select a project before sending a file or diff."); return; }
+            slots.SelectedIndex = 0;
+            if (chatPane == null || !chatPane.Visible) StartChat();
+            if (chatPane == null || !chatPane.Visible) return;
+            string reference = string.IsNullOrEmpty(path) ? "[Project diff]" : "[Project file: " + path + "]";
+            if (!string.IsNullOrEmpty(diff)) reference += "\n```diff\n" + diff + "\n```";
+            chatPane.InsertText(reference);
+            chatPane.FocusInput();
         }
 
         void RefreshWork()
@@ -404,7 +435,14 @@ namespace StickyPro
         {
             string ext = Path.GetExtension(path);
             if (string.Equals(ext, ".md", StringComparison.OrdinalIgnoreCase)) main.OpenMarkdownFile(path);
+            else if (CodeWorkbench.IsCodeFile(path)) OpenCodeFile(path);
             else main.OpenDocument(path);
+        }
+
+        async void OpenCodeFile(string path)
+        {
+            try { await main.OpenWorkbenchFile(path, 0); }
+            catch (Exception ex) { if (!IsDisposed) main.Status(ex.Message); }
         }
 
         async void RunTerminal()
