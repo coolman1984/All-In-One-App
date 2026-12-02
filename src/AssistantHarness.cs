@@ -153,6 +153,7 @@ namespace StickyPro
             sb.AppendLine("Available All in One MCP tools (all-in-one):");
             sb.AppendLine("- Live context, screenshot & navigation: page_context, open_page, workspace_mode, app_status, app_screenshot, search_all, notify.");
             sb.AppendLine("- Projects: project_list shows the registry and active project. project_switch selects a project by ID; project_save edits its profile. Use page_context to confirm the active folder before working in it.");
+            sb.AppendLine("- Workbench: workbench_open opens a text file at a line. workbench_diff reads project or file changes for review.");
             sb.AppendLine("- Mail (on-demand Knox archive + SEEG Mail API): mail_folders, mail_search, mail_read, mail_send_seeg (dry-run by default; fixed sender SEEG.AX@samsung.com; test to owner first).");
             sb.AppendLine("- Documents (Excel/Word/PowerPoint/PDF): documents_list, document_open (with optional edit true/false), document_switch, document_save.");
             sb.AppendLine("- Live Office COM & bulk extraction (NASCA DRM-safe): excel_info, excel_read, excel_write, excel_formula, excel_sheet_add, excel_format, word_read, word_write, ppt_read, ppt_write, office_extract.");

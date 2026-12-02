@@ -37,6 +37,8 @@ namespace StickyPro
         NavItem navAccounts;
         AgentsPage agents;
         ProjectPage projectPage;
+        CodeWorkbench workbench;
+        Panel workbenchPage;
         readonly NavItem navProject;
         readonly NavItem navAgents, navTeam, navWorkspace;
 
@@ -459,7 +461,30 @@ namespace StickyPro
         public bool SwitchProject(string id)
         {
             if (string.Equals(Store.Settings.ActiveProjectId, id, StringComparison.OrdinalIgnoreCase)) return ProjectStore.Find(id) != null;
-            return (projectPage == null || projectPage.CanSwitch()) && ProjectStore.Switch(id);
+            if (ProjectStore.Find(id) == null || (workbench != null && !workbench.CanLeave()) || (projectPage != null && !projectPage.CanSwitch())) return false;
+            if (!ProjectStore.Switch(id)) return false;
+            if (workbench != null && IsHandleCreated) BeginInvoke(new Action(() => { if (!IsDisposed) workbench.Bind(ProjectStore.Active); }));
+            return true;
+        }
+
+        public CodeWorkbench ProjectWorkbench()
+        {
+            if (workbench == null) workbench = new CodeWorkbench(this);
+            workbench.Bind(ProjectStore.Active);
+            return workbench;
+        }
+
+        public System.Threading.Tasks.Task<string> OpenWorkbenchFile(string path, int line)
+        {
+            if (page == "project" && projectPage != null && ProjectStore.Active != null) projectPage.SelectWorkbench();
+            else ShowPage("workbench");
+            return ProjectWorkbench().OpenAsync(path, line);
+        }
+
+        public void SendProjectFile(string path, string diff)
+        {
+            ShowPage("project");
+            if (projectPage != null) projectPage.SendFile(path, diff);
         }
 
         public void ShowPage(string p)
@@ -504,6 +529,11 @@ namespace StickyPro
                 navDocs.Selected = target == "documents";
                 navAccounts.Selected = target == "accounts";
             });
+            if (target == "workbench")
+            {
+                var editor = ProjectWorkbench();
+                if (editor.Parent != workbenchPage) { workbenchPage.Controls.Add(editor); Ui.Theme(editor); }
+            }
             RefreshCurrent();
             FocusSearch();
             PageChangedForAssistant();
@@ -520,6 +550,7 @@ namespace StickyPro
             {
                 case "dashboard": control = new DashboardPanel(); break;
                 case "project": control = projectPage = new ProjectPage(this); break;
+                case "workbench": control = workbenchPage = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Ui.S(8)) }; break;
                 case "notes": control = notes = new NotesPage(this); break;
                 case "prompts": control = prompts = new PromptsPage(this); break;
                 case "clips": control = clips = new ClipsPage(this); break;
@@ -842,6 +873,7 @@ namespace StickyPro
         }
         public bool ConfirmDocumentClose()
         {
+            if (workbench != null && !workbench.CanLeave()) return false;
             if (markdown != null && !markdown.Save())
             {
                 ShowPage("markdown");
@@ -892,6 +924,7 @@ namespace StickyPro
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            if (Exiting && workbench != null && !workbench.CanLeave()) { e.Cancel = true; return; }
             if (prompts != null) prompts.Commit();
             if (!Exiting && e.CloseReason == CloseReason.UserClosing)
             {

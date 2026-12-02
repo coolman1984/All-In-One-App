@@ -575,8 +575,8 @@ public class SyncBundle
 ### 5.5 Phase 5–9 Tracking Matrix (For Codex Sol 6.2 High Progress Updates)
 | Phase | Status | Primary New Files | New Verification Suite |
 |---|---|---|---|
-| **Phase 5** | **LOCAL GATES PASSED (2026-12-02)** | `src/ProjectStore.cs`, `src/ProjectPage.cs` | Project workspace and full suite (27/27). Median switch 1.15 ms. Quick sweep 35 routes, 0 errors. GitHub publication pending. |
-| **Phase 6** | **PLANNED** | `src/CodeWorkbench.cs`, `src/GitDiff.cs` | `tools/test-code-workbench.ps1` |
+| **Phase 5** | **LOCAL GATES PASSED (2026-12-02)** | `src/ProjectStore.cs`, `src/ProjectPage.cs` | Project workspace and full suite (27/27). Median switch 1.15 ms. Quick sweep 35 routes, 0 errors. Commit `9932e8d`. GitHub writes blocked by the enterprise gateway. |
+| **Phase 6** | **LOCAL GATES PASSED (2026-12-02)** | `src/CodeWorkbench.cs`, `src/GitDiff.cs` | Build, focused Workbench suite and full run (28/28) passed. A test-owned hidden Excel startup restored live COM activation. GitHub publication is pending. |
 | **Phase 7** | **PLANNED** | `src/UiReshape.cs` | `tools/test-agent-reshape.ps1` |
 | **Phase 8** | **PLANNED** | `src/CustomStudio.cs` | `tools/test-customization-sync.ps1` (Part A) + `test-ui-sweep.ps1` |
 | **Phase 9** | **PLANNED** | `src/ProjectSync.cs` | `tools/test-customization-sync.ps1` (Part B) + `test-all.ps1` (30/30) + Release Gate |
