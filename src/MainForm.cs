@@ -36,6 +36,8 @@ namespace StickyPro
         AccountsPage accountsPage;
         NavItem navAccounts;
         AgentsPage agents;
+        ProjectPage projectPage;
+        readonly NavItem navProject;
         readonly NavItem navAgents, navTeam, navWorkspace;
 
         Panel PageWith(string title, Control inner)
@@ -173,6 +175,8 @@ namespace StickyPro
             navHome = new NavItem("", "Home");
             navHome.Click += delegate { ShowPage("dashboard"); };
             navigation.Controls.Add(navHome);
+            navProject = new NavItem("\uE8F1", "Project Hub");
+            navProject.Click += delegate { ShowPage("project"); };
             navTerminals = new NavItem("", "Terminals");
             navTerminals.Click += delegate { ShowPage("terminals"); };
             navMarkdown = new NavItem("", "Markdown notes");
@@ -189,7 +193,7 @@ namespace StickyPro
             navTeam.Click += delegate { ShowPage("team"); };
             // Sidebar pages: your names, order, favorites and hidden pages come from Settings (right-click a page).
             navList = navigation;
-            AddNavPage("dashboard", navHome, "General"); AddNavPage("tasks", navTasks, "General"); AddNavPage("notes", navNotes, "General");
+            AddNavPage("project", navProject, "General"); AddNavPage("dashboard", navHome, "General"); AddNavPage("tasks", navTasks, "General"); AddNavPage("notes", navNotes, "General");
             AddNavPage("prompts", navPrompts, "General"); AddNavPage("clips", navClips, "General");
             AddNavPage("agents", navAgents, "Tools"); AddNavPage("team", navTeam, "Tools"); AddNavPage("terminals", navTerminals, "Tools"); AddNavPage("explorer", navExplorer, "Tools"); AddNavPage("markdown", navMarkdown, "Tools"); AddNavPage("browser", navBrowser, "Tools"); AddNavPage("documents", navDocs, "Tools"); AddNavPage("accounts", navAccounts, "Tools");
             AddNavPage("snip", navSnip, "Tools"); AddNavPage("chrome", navChrome, "Tools"); AddNavPage("power", navPower, "Tools");
@@ -222,6 +226,7 @@ namespace StickyPro
             Store.NotesChanged += OnNotes;
             Store.PromptsChanged += OnPrompts;
             Store.ClipsChanged += OnClips;
+            Shown += delegate { ProjectStore.Observe(ProjectStore.DiscoverAsync()); };
             ShowPage("dashboard");
         }
 
@@ -451,6 +456,12 @@ namespace StickyPro
             if (cards != null && page == "cards") cards.RefreshList();
         }
 
+        public bool SwitchProject(string id)
+        {
+            if (string.Equals(Store.Settings.ActiveProjectId, id, StringComparison.OrdinalIgnoreCase)) return ProjectStore.Find(id) != null;
+            return (projectPage == null || projectPage.CanSwitch()) && ProjectStore.Switch(id);
+        }
+
         public void ShowPage(string p)
         {
             if (string.IsNullOrEmpty(p)) p = "dashboard";
@@ -470,6 +481,7 @@ namespace StickyPro
             {
                 page = target;
                 navHome.Selected = target == "dashboard";
+                navProject.Selected = target == "project";
                 foreach (var entry in loadedPages) entry.Value.Visible = entry.Key == target;
                 navNotes.Selected = target == "notes";
                 navPrompts.Selected = target == "prompts";
@@ -507,6 +519,7 @@ namespace StickyPro
             switch (key)
             {
                 case "dashboard": control = new DashboardPanel(); break;
+                case "project": control = projectPage = new ProjectPage(this); break;
                 case "notes": control = notes = new NotesPage(this); break;
                 case "prompts": control = prompts = new PromptsPage(this); break;
                 case "clips": control = clips = new ClipsPage(this); break;
@@ -595,6 +608,7 @@ namespace StickyPro
                 { "browser_url", brUrl },
                 { "markdown_note", mdNote }
             };
+            ProjectStore.Context(d);
 
             if (documents != null && documents.ActiveEditor != null && documents.ActiveEditor.Kind == "excel")
             {

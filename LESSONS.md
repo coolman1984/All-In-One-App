@@ -65,6 +65,7 @@ Format: what happened -> cause (proven) -> rule.
 - Treat a missing provider and a nonzero exit as failures. Fixtures that intentionally simulate a run declare that in the result.
 
 ## Performance
+- Project switching can restore the in-memory selection while the file scan runs. Time the switch and then pump the UI to verify the selected chat. Compare normalized paths at a directory boundary so `code-other` cannot match the project rooted at `code`.
 - **Transcript hit-testing scanned every preceding row.** Binary-search cached row bounds and visit only the viewport during painting. Benchmark near the end of a long transcript to exercise the previous worst case.
 - **Ctrl+A took about 10 seconds with 20,000 clipboard rows.** WinForms updated selection state for every row, and the
   preview reacted to every change. Use native list-box bulk selection, notify once and bound preview text.

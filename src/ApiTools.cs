@@ -18,7 +18,7 @@ namespace StickyPro
     static partial class ApiTools
     {
         static readonly JavaScriptSerializer Js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 100 };
-        public static readonly string[] Pages = { "dashboard", "tasks", "notes", "prompts", "clips", "agents", "team", "terminals", "explorer", "markdown", "browser", "documents", "accounts", "snip", "chrome", "power", "system", "cards", "activity", "tagged", "shortcuts" };
+        public static readonly string[] Pages = { "dashboard", "project", "tasks", "notes", "prompts", "clips", "agents", "team", "terminals", "explorer", "markdown", "browser", "documents", "accounts", "snip", "chrome", "power", "system", "cards", "activity", "tagged", "shortcuts" };
 
         // ---------- Schema ----------
         static List<Dictionary<string, object>> builtInSchema;
@@ -214,6 +214,7 @@ namespace StickyPro
             // ---- Workspace Modes & Smart On-Demand Mail (Knox batch-save + SEEG GenericSend API) ----
             l.Add(T("workspace_mode", "Get or switch sidebar workspace mode", "Read or switch the sidebar focus filter without changing NavHidden: all, daily, dev, or files.", false,
                 new[] { "mode|string|Optional workspace mode: all, daily, dev, or files (omit to read current mode)" }));
+            AddProjectTools(l);
             l.Add(T("mail_folders", "List Knox mail folders", "List available Knox Desktop batch-save mail folders and counts (fast scan, no Word COM).", true,
                 new[] { "refresh|boolean|Force rescan of folders (default false)" }));
             l.Add(T("mail_search", "Search Knox saved mail", "Search cached Knox mail headers and optionally index a small bounded batch of recent messages (max 24, never stalls on large archives).", true,
@@ -317,6 +318,7 @@ namespace StickyPro
                 case "uia_action": return UiaActionTool(a);
                 case "sessions_spawn": return SessionsSpawnTool(a);
                 case "sessions_status": return J(SubagentRunner.Status(S(a, "jobId"), I(a, "limit", 20)));
+                case "project_list": case "project_switch": case "project_save": return RunProjectTool(tool, a);
                 case "mail_folders": return J(MailApi.Folders(B(a, "refresh") == true));
                 case "mail_search": return J(MailApi.Search(S(a, "query"), S(a, "folder"), I(a, "limit", 20), I(a, "index_recent", 0)));
                 case "mail_read": return J(MailApi.Read(S(a, "path"), I(a, "max_chars", 20000)));
@@ -391,7 +393,10 @@ namespace StickyPro
                     string cur = NavModel.NormalizeWorkspace(Store.Settings.WorkspaceMode);
                     return J(new { mode = cur, label = NavModel.WorkspaceLabel(cur, false) });
                 }
-                case "page_context": return J(App.I.PageContext());
+                case "page_context":
+                    var context = App.I == null ? new Dictionary<string, object> { { "page", "" } } : App.I.PageContext();
+                    ProjectStore.Context(context);
+                    return J(context);
                 case "markdown_open":
                 {
                     string p = S(a, "path"); if (!File.Exists(p)) throw new Exception("No such file: " + p);

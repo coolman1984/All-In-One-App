@@ -14,6 +14,7 @@ This app runs inside a closed, isolated corporate/factory local intranet behind 
 | Memory, Skills, Dynamic Tools, Cron (Dry-Run) & Live Canvas | [AgentMemory.cs](../src/AgentMemory.cs), [CronEngine.cs](../src/CronEngine.cs), [CronWindow.cs](../src/CronWindow.cs), [DashboardGen.cs](../src/DashboardGen.cs) | [Hermes memory](../tools/test-hermes-memory.ps1), [scheduled jobs](../tools/test-scheduled-jobs.ps1), [upgrades](../tools/test-upgrades.ps1) |
 | Agent store, runner, transcript and chat UI | [AgentStore.cs](../src/AgentStore.cs), [AgentRunner.cs](../src/AgentRunner.cs), [ChatView.cs](../src/ChatView.cs), [Agents.cs](../src/Agents.cs), [ChatMarkdown.cs](../src/ChatMarkdown.cs) | [Agent conversations](../tools/test-agent-conversations.ps1), [saved work](../tools/test-saved-work.ps1) |
 | MCP Tools Registry & Companion Handlers | [ApiTools.cs](../src/ApiTools.cs), [ApiTools.Companion.cs](../src/ApiTools.Companion.cs) | [Assistant harness](../tools/test-assistant-harness.ps1), [upgrades](../tools/test-upgrades.ps1) |
+| Project Hub, active project and project discovery | [ProjectStore.cs](../src/ProjectStore.cs), [ProjectPage.cs](../src/ProjectPage.cs), [Projects.cs](../src/Projects.cs) | [Project workspace](../tools/test-project-workspace.ps1) |
 | Generated chat files | [ChatFiles.cs](../src/ChatFiles.cs) and the bundled PowerPoint template | [Saved work](../tools/test-saved-work.ps1) |
 | Account selection and leader teams | [AgentAccounts.cs](../src/AgentAccounts.cs), [LeaderTeam.cs](../src/LeaderTeam.cs) | [Leader teams](../tools/test-leader-team.ps1) |
 | Terminal launches and history | [Terminal.cs](../src/Terminal.cs), [History.cs](../src/History.cs) | [Saved work](../tools/test-saved-work.ps1), [upgrades](../tools/test-upgrades.ps1) |
@@ -45,7 +46,7 @@ Run before every release and after any UI change:
 powershell -NoProfile -STA -ExecutionPolicy Bypass -File tools/test-ui-sweep.ps1
 ```
 
-It captures 34 routes across the selected looks and window sizes. The list includes Settings and the sub-tabs in System,
+It captures 35 routes across the selected looks and window sizes. The list includes Project Hub, Settings and the sub-tabs in System,
 Chrome, Power tools and Shortcuts. It saves PNGs and labeled contact sheets under `build-test\sweep-*`, checks the
 visible controls, opens attached context menus, and stresses 300 page switches, 280 resizes and 14 searches. Review
 `report.md` and the screenshots together. `-Quick` selects one look and size. Add `-Interactions` to save
@@ -63,7 +64,7 @@ rendering separately when they are in scope.
 
 Open a pull request to `main` from the project branch. GitHub automatically queues same-repository
 pull requests from a collaborator and requires **Windows regression checks** against the current main.
-The hosted check runs 25 suites. Run the full 26-suite check on a Windows workstation for live Office COM.
+The hosted check skips live Office COM. Run the full suite on a Windows workstation to include it.
 After GitHub merges, fetch and fast-forward the local main. Publishing or installing a desktop EXE is a separate step.
 
 

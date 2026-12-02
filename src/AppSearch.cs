@@ -18,7 +18,7 @@ namespace StickyPro
     //  - the matched words highlighted and a snippet of where they match
     class GlobalSearch : Form
     {
-        internal enum Kind { Page, Action, Task, Note, Markdown, Prompt, Chat, FolderSet, Tagged, Terminal, Web, Clip, Vault, Memory, Tool }
+        internal enum Kind { Page, Action, Task, Note, Markdown, Prompt, Chat, FolderSet, Tagged, Terminal, Web, Clip, Vault, Memory, Tool, Project }
         internal sealed class Hit
         {
             public Kind Group;
@@ -30,8 +30,8 @@ namespace StickyPro
             public string Key { get { return Group + "|" + Title; } }
         }
 
-        static readonly string[] GroupNames = { "Pages", "Actions", "Tasks", "Sticky notes", "Markdown", "Prompts", "Agent chats", "Folder sets", "Tagged", "Terminals", "Web pages", "Clipboard", "Vault docs", "Memory", "Tools & skills" };
-        static readonly string[] Glyphs = { "", "", "", "", "", "", "", "", "", "", "", "", "\uE8A5", "\uE99A", "\uE90F" };
+        static readonly string[] GroupNames = { "Pages", "Actions", "Tasks", "Sticky notes", "Markdown", "Prompts", "Agent chats", "Folder sets", "Tagged", "Terminals", "Web pages", "Clipboard", "Vault docs", "Memory", "Tools & skills", "Projects" };
+        static readonly string[] Glyphs = { "", "", "", "", "", "", "", "", "", "", "", "", "\uE8A5", "\uE99A", "\uE90F", "\uE8F1" };
         static readonly IComparer<Hit> ResultOrder = Comparer<Hit>.Create(Compare);
         static readonly char[] LineBreaks = { '\r', '\n' };
         const string Caption = "Search this app";
@@ -373,13 +373,13 @@ namespace StickyPro
         // ---------- scope chips ----------
         class ScopeBar : Control
         {
-            static readonly int[] Order = { -1, (int)Kind.Page, (int)Kind.Action, (int)Kind.Task, (int)Kind.Note, (int)Kind.Markdown, (int)Kind.Prompt, (int)Kind.Chat, (int)Kind.Vault, (int)Kind.Memory, (int)Kind.Tool, (int)Kind.FolderSet, (int)Kind.Tagged, (int)Kind.Terminal, (int)Kind.Web, (int)Kind.Clip };
+            static readonly int[] Order = { -1, (int)Kind.Project, (int)Kind.Page, (int)Kind.Action, (int)Kind.Task, (int)Kind.Note, (int)Kind.Markdown, (int)Kind.Prompt, (int)Kind.Chat, (int)Kind.Vault, (int)Kind.Memory, (int)Kind.Tool, (int)Kind.FolderSet, (int)Kind.Tagged, (int)Kind.Terminal, (int)Kind.Web, (int)Kind.Clip };
             public int Scope = -1;
             public event Action Changed;
             readonly List<Rectangle> chips = new List<Rectangle>();
             int hover = -1;
             public ScopeBar() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true); BackColor = Ui.Card; }
-            static readonly string[] Short = { "Pages", "Actions", "Tasks", "Notes", "Markdown", "Prompts", "Chats", "Folders", "Tagged", "Terminal", "Web", "Clipboard", "Vault", "Memory", "Tools" };
+            static readonly string[] Short = { "Pages", "Actions", "Tasks", "Notes", "Markdown", "Prompts", "Chats", "Folders", "Tagged", "Terminal", "Web", "Clipboard", "Vault", "Memory", "Tools", "Project" };
             static new string Name(int k) { return k < 0 ? "All" : Short[k]; }
             public void Step(int d) { int i = Array.IndexOf(Order, Scope); Scope = Order[(i + d + Order.Length) % Order.Length]; Invalidate(); var h = Changed; if (h != null) h(); }
             protected override void OnPaint(PaintEventArgs e)
@@ -511,6 +511,16 @@ namespace StickyPro
         {
             if (string.IsNullOrWhiteSpace(text)) yield break;
             var q = new Query(text);
+            foreach (var project in ProjectStore.All())
+            {
+                var hit = q.Match(Kind.Project, project.Name, project.Id + " " + project.Kind + " " + string.Join(" ", project.Aliases), project.Folder, project.LastOpened);
+                if (hit != null)
+                {
+                    hit.Detail = project.Folder.Length > 0 ? project.Folder : project.Kind;
+                    hit.Open = () => { if (main != null && main.SwitchProject(project.Id)) main.ShowPage("project"); };
+                }
+                yield return hit;
+            }
             var settings = q.Match(Kind.Page, "Settings", "preferences appearance theme font shortcuts", null, 0);
             if (settings != null) settings.Open = () => App.I.ShowSettings(main);
             yield return settings;

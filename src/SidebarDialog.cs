@@ -33,11 +33,11 @@ namespace StickyPro
         };
 
         static readonly HashSet<string> DailyPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "dashboard", "tasks", "notes", "documents", "browser", "explorer", "clips" };
+        { "project", "dashboard", "tasks", "notes", "documents", "browser", "explorer", "clips" };
         static readonly HashSet<string> DevPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "dashboard", "agents", "terminals", "markdown", "prompts", "accounts", "browser", "explorer" };
+        { "project", "dashboard", "agents", "terminals", "markdown", "prompts", "accounts", "browser", "explorer" };
         static readonly HashSet<string> FilesPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "dashboard", "explorer", "documents", "markdown", "activity", "tagged", "snip", "chrome" };
+        { "project", "dashboard", "explorer", "documents", "markdown", "activity", "tagged", "snip", "chrome" };
 
         public static string NormalizeWorkspace(string mode)
         {

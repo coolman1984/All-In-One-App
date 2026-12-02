@@ -13,6 +13,7 @@ namespace StickyPro
     public class Note
     {
         public string Id;
+        public string ProjectId = "";
         public string Rtf = "";
         public string Text = "";
         public string Color = "Yellow";
@@ -110,6 +111,7 @@ namespace StickyPro
     public class TaskItem
     {
         public string Id;
+        public string ProjectId = "";
         public string Title = "";
         public string Notes = "";
         public string List = "Inbox";
@@ -192,6 +194,9 @@ namespace StickyPro
         public bool TeamHiddenOnce;   // Team was hidden from the sidebar once (owner, 2026-11-26)
         public List<string> NavFavorites = new List<string>(); // page keys pinned in a Favorites group at the top
         public string WorkspaceMode = "all";                   // all | daily | dev | files (non-destructive sidebar filter)
+        public string ActiveProjectId = "", SyncFolder = "";
+        public bool SyncEnabled;
+        public List<string> TopBarHiddenChips = new List<string>();
         // Desktop overlay (dock, menu bar, hot corners, window overview)
         public bool OverlayOn;
         public bool OverlayDock = true, OverlayMenuBar = true, OverlayHotCorner, OverlayMagnify = true, OverlayAutoHide = true;
@@ -304,13 +309,13 @@ namespace StickyPro
         static string lastDailySnapshotKey = "";
         static System.Diagnostics.Stopwatch loadRetryBudget;
         public static string SnapshotsDir { get { return Path.Combine(Dir ?? "", "snapshots"); } }
-        public static bool Pending { get { return WritePending || notesDirty || promptsDirty || clipsDirty || settingsDirty || cardsDirty || historyDirty || activityDirty || taggedDirty || tasksDirty || metaDirty; } }
+        public static bool Pending { get { return WritePending || ProjectStore.PendingDrafts || notesDirty || promptsDirty || clipsDirty || settingsDirty || cardsDirty || historyDirty || activityDirty || taggedDirty || tasksDirty || metaDirty; } }
         public static void StopSaver() { if (saveTimer != null) { saveTimer.Dispose(); saveTimer = null; } }
 
         public static string NewId() { return Guid.NewGuid().ToString("N"); }
         public static long Now() { return DateTime.Now.Ticks; }
 
-        static JavaScriptSerializer Js()
+        internal static JavaScriptSerializer Js()
         {
             var j = new JavaScriptSerializer();
             j.MaxJsonLength = int.MaxValue;
@@ -575,7 +580,7 @@ namespace StickyPro
             }
         }
 
-        static T Read<T>(string name) where T : class
+        internal static T Read<T>(string name) where T : class
         {
             string path = Path.Combine(Dir, name);
             bool invalid = false;
@@ -591,7 +596,7 @@ namespace StickyPro
                 {
                     var data = Js().Deserialize<T>(json);
                     if (data == null) throw new InvalidDataException("Empty data.");
-                    if (file != path) recovered.Add(name);
+                    if (file != path) lock (recovered) recovered.Add(name);
                     return data;
                 }
                 catch (Exception ex)
@@ -617,6 +622,11 @@ namespace StickyPro
                 lastCounts["tagged.json"] = Tagged != null ? Tagged.Count : 0;
                 lastCounts["meta.json"] = Meta != null ? Meta.Count : 0;
             }
+        }
+
+        internal static void RecordCollectionCount(string name, int count)
+        {
+            lock (lastCounts) lastCounts[name] = count;
         }
 
         static int SnapshotCount(object snapshot)
@@ -703,7 +713,7 @@ namespace StickyPro
             return items;
         }
 
-        static void WriteText(string name, string json, int itemCount = -1)
+        internal static void WriteText(string name, string json, int itemCount = -1)
         {
             TakeDailySnapshotIfNeeded();
             string p = Path.Combine(Dir, name);

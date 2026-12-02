@@ -17,6 +17,69 @@ namespace StickyPro
     // Tools the app offers to AI agents (MCP) and scripts (App API). Each returns JSON text.
     static partial class ApiTools
     {
+        static void AddProjectTools(List<Dictionary<string, object>> tools)
+        {
+            tools.Add(T("project_list", "List projects", "Return saved and discovered projects and the active project ID.", true, new string[0]));
+            tools.Add(T("project_switch", "Switch project", "Select a known project by ID and restore its workspace.", false,
+                new[] { "id|string|Project ID" }, "id"));
+            tools.Add(T("project_save", "Save project", "Create or update a project. Omitted fields on an existing profile stay as saved.", false,
+                new[] { "id|string|Project ID (optional for new profiles)", "name|string|Display name", "kind|string|code, factory, strategy or general",
+                    "folder|string|Primary root", "extra_folders|array|Additional roots", "aliases|array|Alternate names", "tags|array|Associated tags",
+                    "pinned_files|array|Pinned paths", "task_list|string|Associated task list", "pinned|boolean|Pin the project",
+                    "layout_id|string|Selected layout", "last_chat_id|string|Last selected chat", "last_workbench_file|string|Last open file" }));
+        }
+
+        static string RunProjectTool(string tool, Dictionary<string, object> args)
+        {
+            ProjectStore.LoadAsync().GetAwaiter().GetResult();
+            if (tool == "project_list")
+            {
+                ProjectStore.DiscoverAsync().GetAwaiter().GetResult();
+                return J(new { active_project_id = Store.Settings.ActiveProjectId, projects = ProjectStore.All() });
+            }
+            string id = S(args, "id").Trim();
+            if (tool == "project_switch")
+            {
+                if (ProjectStore.Find(id) == null) ProjectStore.DiscoverAsync().GetAwaiter().GetResult();
+                return UI(() =>
+                {
+                    var main = App.I == null ? null : App.I.MainView;
+                    bool ok = main == null ? ProjectStore.Switch(id) : main.SwitchProject(id);
+                    var result = new Dictionary<string, object> { { "ok", ok } };
+                    if (!ok) result["error"] = ProjectStore.Find(id) == null ? "Unknown project." : "Project switch was blocked by unfinished work.";
+                    ProjectStore.Context(result);
+                    return J(result);
+                });
+            }
+            try
+            {
+                if (id.Length == 0) id = "proj-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                var project = ProjectStore.UpdateAsync(id, p =>
+                {
+                    if (Has(args, "name")) p.Name = S(args, "name");
+                    if (Has(args, "kind")) p.Kind = S(args, "kind");
+                    if (Has(args, "folder")) p.Folder = S(args, "folder");
+                    if (Has(args, "extra_folders")) p.ExtraFolders = ProjectStrings(args, "extra_folders");
+                    if (Has(args, "aliases")) p.Aliases = ProjectStrings(args, "aliases");
+                    if (Has(args, "tags")) p.Tags = ProjectStrings(args, "tags");
+                    if (Has(args, "pinned_files")) p.PinnedFiles = ProjectStrings(args, "pinned_files");
+                    if (Has(args, "task_list")) p.TaskList = S(args, "task_list");
+                    if (Has(args, "layout_id")) p.LayoutId = S(args, "layout_id");
+                    if (Has(args, "last_chat_id")) p.LastChatId = S(args, "last_chat_id");
+                    if (Has(args, "last_workbench_file")) p.LastWorkbenchFile = S(args, "last_workbench_file");
+                    if (Has(args, "pinned")) p.Pinned = B(args, "pinned") == true;
+                }, ProjectStore.Find(id) ?? new ProjectProfile { Id = id }).GetAwaiter().GetResult();
+                return J(new { ok = true, project = project });
+            }
+            catch (Exception ex) { return J(new { ok = false, error = ex.Message }); }
+        }
+
+        static List<string> ProjectStrings(Dictionary<string, object> args, string key)
+        {
+            var values = args[key] as System.Collections.IList;
+            if (values == null || values.Cast<object>().Any(v => !(v is string))) throw new ArgumentException(key + " must be an array of strings.");
+            return values.Cast<string>().ToList();
+        }
         // ---------- Office COM Helpers & Background Extractor ----------
         static string OfficeExtract(Dictionary<string, object> a)
         {

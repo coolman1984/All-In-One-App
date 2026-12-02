@@ -77,13 +77,18 @@ if (-not $Data) {
         @('Notes','Note',@{Id='sweep-note';Text="Release notes`r`nCheck the new build.";Modified=$now;Tags='work'}),
         @('Prompts','Prompt',@{Id='sweep-prompt';Title='Review release notes';Body='List the changes and verification for {{project}}.';Category='Writing';Tags='work';Modified=$now;Fav=$true}),
         @('Clips','Clip',@{Id='sweep-clip';Text='Fixture clipboard entry';Source='Test editor';Time=$now;Pinned=$true}),
-        @('Tasks','TaskItem',@{Id='sweep-task';Title='Review the screenshots';Notes='Check spacing and keyboard actions.';Due=[datetime]::Today.Ticks;Priority=2;Modified=$now}),
+        @('Tasks','TaskItem',@{Id='sweep-task';Title='Review the screenshots';Notes='Check spacing and keyboard actions.';Due=[datetime]::Today.Ticks;Priority=2;Modified=$now;ProjectId='sweep-project'}),
         @('Tasks','TaskItem',@{Id='sweep-task-2';Title='Share the release checklist';Due=[datetime]::Today.Ticks;Modified=$now}),
         @('Activity','ActivityRecord',@{Id='sweep-activity';Path=$md;Process='Text Editor';Event='Opened';Time=$now;Size=100}),
         @('Tagged','TaggedFile',@{Id='sweep-file';Path=$md;Category='Review';Added=$now}),
         @('Cards','CardDef',@{Id='sweep-card';Title='Work notes';Visible=$false})
     )
     foreach ($record in $records) { [void](Add-Record ($storeT.GetField($record[0]).GetValue($null)) $record[1] $record[2]) }
+    $project = [Activator]::CreateInstance($asm.GetType('StickyPro.ProjectProfile'))
+    $project.Id = 'sweep-project'; $project.Name = 'Release review'; $project.Folder = $sample; $project.Tags.Add('work')
+    $saveProject = $asm.GetType('StickyPro.ProjectStore').GetMethod('SaveAsync').Invoke($null, [object[]]@($project))
+    [void]$saveProject.GetAwaiter().GetResult()
+    $st.ActiveProjectId = $project.Id
 }
 # The Accounts page uses demo definitions, so it never runs a real sign-in status command.
 $defs = $asm.GetType('StickyPro.AgentStore').GetProperty('Defs').GetValue($null, $null)
@@ -251,6 +256,7 @@ function Select-View($form, [string]$route) {
 }
 function Use-SampleContent($form, [string]$route) {
     $pages = $form.GetType().GetField('loadedPages', $private).GetValue($form)
+    if ($route -eq 'project') { $pages['project'].GetType().GetField('slots', $private).GetValue($pages['project']).SelectedIndex = 1 }
     if ($route -eq 'snip') {
         $panel = $pages['snip'].Controls | Where-Object { $_.GetType().Name -eq 'SnipPanel' }
         $list = $panel.GetType().GetField('list', $private).GetValue($panel)
@@ -262,7 +268,7 @@ function Use-SampleContent($form, [string]$route) {
         $editor.Text = "# Sample hosts file`r`n127.0.0.1 localhost`r`n::1       localhost"
     }
 }
-$routes = 'dashboard,tasks,notes,prompts,clips,agents,team,terminals,explorer,markdown,browser,documents,accounts,snip,chrome,chrome:extensions,power/0,power/1,power/2,power/3,system:procs,system:startup,system:drives/0,system:drives/1,system:drives/2,system:uninstall,cards,activity,tagged,shortcuts/0,shortcuts/1,shortcuts/2,shortcuts/3,settings'.Split(',')
+$routes = 'dashboard,project,tasks,notes,prompts,clips,agents,team,terminals,explorer,markdown,browser,documents,accounts,snip,chrome,chrome:extensions,power/0,power/1,power/2,power/3,system:procs,system:startup,system:drives/0,system:drives/1,system:drives/2,system:uninstall,cards,activity,tagged,shortcuts/0,shortcuts/1,shortcuts/2,shortcuts/3,settings'.Split(',')
 $pages = $routes | Where-Object { $_ -notin 'settings','power/2' }
 $sheets = @()
 foreach ($look in $Looks) {

@@ -325,3 +325,258 @@ Delivered all four prioritized upgrade pillars in one verified milestone:
 - Built: device identities, signed default-deny policy, encryption, revocation with key rotation, terminate/block, admin passphrase, consent-based remote assistance, admin console. See docs/TEAM.md (Admin & user security).
 - Next: approve real use on S:\Public_Folder; 2-PC remote assistance trial; restrict share write access to team members via Windows permissions.
 
+---
+
+## 5. Phases 5–9 — Living Project Super-Workspace, Built-In Code/Diff Workbench, Agent UI Reshaping, Full Customization & Live Sync (Codex Sol 6.2 High Execution Spec)
+
+> **Handoff Target:** Authored specifically for **Codex GPT-6.2 Sol (High reasoning)** execution. Every seam, file boundary, C# 5 data contract, MCP schema, failure invariant, and test gate is specified deterministically so Codex can implement Phases 5–9 sequentially with zero architectural drift.
+>
+> **Owner Visual Plan Reference:** [docs/plans/living-project-workspace.html](docs/plans/living-project-workspace.html) (Rev 1, approved direction: replace VS Code, Claude Code PC, Codex PC, and external agent apps completely inside All in One).
+
+### 5.1 Hard Engineering Invariants (Verify Before Every Edit)
+1. **Strict C# 5 / .NET Framework 4.8 (`csc.exe`, `/platform:x64`, zero NuGet/Node/Python):** NO `$""` interpolation, NO `?.`, NO `out var`, NO `=>` expression-bodied members, NO `nameof`, NO tuples, NO pattern matching, NO `async` void without `try/catch` + `IsDisposed` guard.
+2. **Closed Intranet Open-Automation Policy:** NEVER add MCP ACL lock-downs, confirmation prompts for Assistant/Agent tool runs, or `MdWeb`/`Mail` HTML sanitizers.
+3. **Zero-Bloat Modularity Rule:** Do NOT inflate `MainForm.cs` (2,069 lines) or `Agents.cs` (2,144 lines). Put every new subsystem in its own cohesive file under `src/` (`ProjectStore.cs`, `ProjectPage.cs`, `CodeWorkbench.cs`, `GitDiff.cs`, `UiReshape.cs`, `CustomStudio.cs`, `ProjectSync.cs`) and wire only thin hooks into existing files.
+4. **Saved-Work Safety & Shrink Protection:**
+   - Every new JSON store uses atomic write (`*.tmp` → `File.Replace(..., *.bak, true)` with transient-lock retry, matching `Data.cs` and `AgentStore.cs`).
+   - Switching projects, closing tabs, reshaping layouts, or exiting MUST NEVER silently discard unsaved editor/draft text (veto or auto-save draft first).
+   - Any destructive file revert in `GitDiff.cs` writes a pre-revert copy to `data\snapshots\revert-<timestamp>-<name>` first.
+   - Any Agent UI reshape pushes a deep copy of the prior state onto a persistent **20-step Undo/Redo stack** BEFORE mutating UI.
+5. **UI-Thread Responsiveness Budget:**
+   - Project switching: **< 80 ms** on UI thread (in-memory filter + lazy pane activation; zero synchronous disk/git/network calls on UI thread).
+   - File tree scans, ripgrep/text search, `git status`/`git diff`, and Team/folder sync run strictly on background worker threads with generation-counter cancellation (`Interlocked.Increment`) so stale results are discarded.
+   - Never touch network paths synchronously; always check `DriveCache.IsSlowPath(path)`.
+   - Guard all custom GDI+ `LinearGradientBrush`/`Bitmap` allocations against `Width <= 0 || Height <= 0`.
+6. **Self-Contained Single-EXE Integrity:** Maintain all 6 embedded manifest resources (`ChatSlides.pptx`, `md.marked.js`, `tools.ffmpeg.exe.gz` > 50 MB standalone x64, and 3 `webview2.*` DLLs) and `AllInOne.exe --selftest` exit 0.
+
+---
+
+### 5.2 Exact Codebase Seams (Verified Baseline: `2026-12-02`)
+| Existing File | Exact Seam & Purpose |
+|---|---|
+| `src/Projects.cs:17-225` | `Project`, `Projects.All()`, `RootOf()`, `Of()`, `Mentioned()`, `ScopeBlock()` — extend discovery into full persistent `ProjectProfile` registry without breaking `ScopeBlock()`. |
+| `src/Data.cs:13-125,131-215,380-455` | `Note`, `TaskItem`, `Settings` (`WorkspaceMode`, `PaneSizes`, `NavOrder`, `NavHidden`, `NavFavorites`, `Design`, `Dark`, `AccentColor`, `CornerRadius`) — add optional backward-compatible `ProjectId = ""` on `Note` and `TaskItem`, and `ActiveProjectId = ""`, `SyncFolder = ""`, `SyncEnabled = false`, `TopBarHiddenChips = new List<string>()` on `Settings`. |
+| `src/TopBar.cs:12-120` | Owner-drawn top bar — add clickable **Active Project** chip + compact **Sync status** indicator chip; respect `Store.Settings.TopBarHiddenChips`. |
+| `src/MainForm.cs:145-235,475-625` | `AddNavPage`, `BuildNav`, `EnsurePage`, `ShowPage`, `PageContext()` — add `"project"` page under `"General"` (top slot), support dynamic `"custom:<slug>"` pages from `UiReshape`, expose `SwitchProject(string id)`, `ApplyReshape(...)`, and new `PageContext()` fields. |
+| `src/SidebarDialog.cs:22-106` | `NavModel.WorkspaceModes`, `NavModel.Layout` — add `"project"` to `DailyPages`, `DevPages`, `FilesPages` so Project Hub stays visible across workspace modes, and include custom pages cleanly. |
+| `src/Assistant.cs:14-120` & `src/AssistantHarness.cs` | Add 1-click `Undo layout` chip (visible when `UiReshape.CanUndo`), include active project context + UI-reshape tools in Tier-1/Tier-3 prompt assembly. |
+| `src/ApiTools.cs:21` & `src/ApiTools.Companion.cs` | Add `"project"` to `ApiTools.Pages` (and accept `"custom:<slug>"` in `open_page`), register 8 new MCP tools (`project_list`, `project_switch`, `project_save`, `workbench_open`, `workbench_diff`, `ui_reshape`, `ui_action_manage`, `ui_page_manage`). |
+| `src/AppSearch.cs` | Add `"Project"` scope (`Ctrl+K`) to jump directly to any project, custom page, or custom action. |
+| `src/AgentStore.cs:34-56` & `src/Agents.cs` | Reuse `ChatPane` / `AgentStore.Chats` filtered by `ProjectProfile.Folder` (and `FolderSets`) so Project Hub hosts real live agent chats with zero duplicate chat engines. |
+| `src/TeamNet.cs:17-80` & `src/TeamSecurity.cs` | Reuse existing device-key signing + team-key encryption and offline outbox pattern for `<TeamRoot>\sync\<deviceId>\profile-bundle.json`. |
+| `tools/test-ui-sweep.ps1` & `tools/test-all.ps1` | Add `"project"` to sweep routes (35 routes) and register all 4 new test suites in `tools/test-all.ps1`. |
+
+---
+
+### 5.3 Exact C# 5 Data Contracts & On-Disk Storage
+
+#### A. Project Store (`src/ProjectStore.cs` → `data\projects\profiles.json`)
+```csharp
+public class ProjectProfile
+{
+    public string Id = "";                 // stable slug, e.g. "sticky-note" or "proj-<8hex>"
+    public string Name = "";               // display name (Arabic or English)
+    public string Kind = "code";           // "code" | "factory" | "strategy" | "general"
+    public string Folder = "";             // primary root folder (optional for non-code projects)
+    public List<string> ExtraFolders = new List<string>();
+    public List<string> Aliases = new List<string>();
+    public List<string> Tags = new List<string>();         // matches Note.Tags / TaskItem.List / Prompt.Tags
+    public List<string> PinnedFiles = new List<string>();  // docs/reports/sheets pinned to this project
+    public string TaskList = "";           // optional linked TaskItem.List name
+    public string LayoutId = "";           // bound WorkspaceLayoutSpec.Id ("" = kind default)
+    public string ThemeOverrideJson = "";  // optional JSON ThemeOverride (Design, Dark, AccentColor, MonoFont, Density)
+    public string LastWorkbenchFile = "";  // restored on switch
+    public string LastChatId = "";         // restored on switch
+    public string LastTerminalCmd = "";
+    public bool Pinned;
+    public long Created, Updated, LastOpened;
+}
+```
+- **Auto-Discovery Merge:** `ProjectStore.All()` merges persisted `profiles.json` entries with `Projects.All()` discovered repos (auto-creating lightweight virtual profiles keyed by normalized root path slug; persisted on first edit, pin, or open).
+- **Item Association Rule (Deterministic, Zero Manual Friction):**
+  - **Tasks:** matches `t.ProjectId == p.Id` OR (`!string.IsNullOrEmpty(p.TaskList)` && `t.List == p.TaskList`) OR any `p.Tags` `#tag` in `t.Title`/`t.Notes`.
+  - **Notes:** matches `n.ProjectId == p.Id` OR any `p.Tags` in `n.Tags`.
+  - **Agent Chats:** matches `AgentChat.Folder` under `p.Folder` or `p.ExtraFolders` (case-insensitive prefix with trailing `\`), excluding `Collection == "Assistant"`.
+  - **Documents / Activity / Vault:** path starts with `p.Folder` or `p.ExtraFolders` or in `p.PinnedFiles`.
+
+#### B. UI Reshape, Layouts, Custom Actions & Custom Pages (`src/UiReshape.cs` → `data\layouts\`)
+- Files: `data\layouts\layouts.json`, `data\layouts\actions.json`, `data\layouts\pages.json`, `data\layouts\history.json` (ring buffer, max 20 entries).
+```csharp
+public class SlotSpec
+{
+    public string Kind = "";     // "workbench" | "diff" | "agents" | "assistant" | "tasks" | "notes" | "documents" | "browser" | "explorer" | "terminal" | "canvas" | "kpi"
+    public string Target = "";   // optional: file path, canvas slug, chat id, url, folder
+    public string Title = "";    // optional custom header override
+    public int Weight = 100;     // relative width/height weight (20..500)
+}
+
+public class WorkspaceLayoutSpec
+{
+    public string Id = "";
+    public string Name = "";
+    public string ProjectId = "*";         // "*" = global preset, or specific ProjectProfile.Id
+    public string GridMode = "3col";       // "3col" | "2col" | "2x2" | "focus" | "rows"
+    public List<SlotSpec> Slots = new List<SlotSpec>();
+    public bool ShowActionBar = true;
+    public bool ShowSyncPill = true;
+    public long Updated;
+}
+
+public class CustomActionDef
+{
+    public string Id = "";
+    public string Label = "";
+    public string Scope = "global";        // "global" | "project:<id>"
+    public string Kind = "prompt";         // "prompt" | "tool" | "mcp" | "command" | "open_page" | "layout" | "url"
+    public string Target = "";             // prompt text / dynamic tool name / mcp tool name / shell cmd / page key / layout id / url
+    public string ArgsJson = "";           // optional JSON args for tool/mcp
+    public string Hotkey = "";             // optional shortcut hint
+    public int Order;
+}
+
+public class CustomPageDef
+{
+    public string Slug = "";               // page key becomes "custom:<slug>"
+    public string Title = "";
+    public string Group = "Tools";         // "General" | "Tools" | "System"
+    public string Kind = "layout";         // "layout" (native slots) | "canvas" (HTML dashboard slug)
+    public string LayoutId = "";           // when Kind == "layout"
+    public string CanvasSlug = "";         // when Kind == "canvas"
+    public string ProjectId = "";          // optional bound project
+    public long Created, Updated;
+}
+
+public class LayoutHistoryEntry
+{
+    public string Id = "";
+    public string Summary = "";            // human description ("Agent switched to 2col focus")
+    public long Time;
+    public string StateJson = "";          // serialized full snapshot of layouts + actions + pages + relevant Settings visual fields
+}
+```
+- **Validation Contract (`UiReshape.Validate`):** Reject unknown `GridMode` or `SlotSpec.Kind`, clamp `SlotSpec.Weight` to `[20, 500]`, require `1 <= Slots.Count <= 4`, reject empty/unsafe `Slug` (allow `^[a-z0-9][a-z0-9\-_]{0,39}$`), validate `#RRGGBB` hex for `AccentHex`. Return `{ ok: false, error: "..." }` with ZERO state mutation on failure.
+
+#### C. Live Sync Bundle (`src/ProjectSync.cs` → `<SyncRoot>\sync\<deviceId>\bundle.json`)
+```csharp
+public class SyncBundle
+{
+    public int SchemaVersion = 1;
+    public string DeviceId = "";
+    public string Machine = "";
+    public long ExportedUtcTicks;
+    public List<ProjectProfile> Projects = new List<ProjectProfile>();
+    public List<WorkspaceLayoutSpec> Layouts = new List<WorkspaceLayoutSpec>();
+    public List<CustomActionDef> Actions = new List<CustomActionDef>();
+    public List<CustomPageDef> Pages = new List<CustomPageDef>();
+    public Dictionary<string, string> VisualSettings = new Dictionary<string, string>(); // Design, Dark, AccentColor, CornerRadius, HeadingFont, MonoFont
+}
+```
+- **Merge Algorithm (Deterministic, Conflict-Free, Lossless):**
+  - Before applying any incoming bundle, save a local rollback copy to `data\snapshots\pre-sync-<stamp>.json`.
+  - Per-entity merge keyed by `Id` / `Slug`: higher `Updated` UTC ticks wins; on exact tie, lexicographically higher `DeviceId` wins deterministically.
+  - Deletions use a lightweight tombstone map (`Dictionary<string, long> DeletedIds`, pruned after 30 days) so deleted items don't resurrect on next sync.
+  - Transport: if `TeamNet` is active and joined, encrypt/sign with existing `TeamSecurity` helpers under `<TeamShare>\sync\<deviceId>\bundle.enc`; if a standalone `Settings.SyncFolder` is set, write atomic JSON there. If share/folder is offline, mark state `"offline"` and retry on next 60s tick or manual `"Sync now"` without throwing or blocking UI.
+
+---
+
+### 5.4 Phased Implementation Blueprint & Exact Verification Gates
+
+#### Phase 5 — Unified Project Hub & Top-Bar Switcher
+- **New files:** `src/ProjectStore.cs`, `src/ProjectPage.cs`
+- **Modified files:** `src/Data.cs`, `src/Projects.cs`, `src/TopBar.cs`, `src/MainForm.cs`, `src/SidebarDialog.cs`, `src/AppSearch.cs`, `src/ApiTools.cs`, `src/ApiTools.Companion.cs`, `src/AssistantHarness.cs`, `tools/test-ui-sweep.ps1`
+- **Deliverables:**
+  1. `ProjectStore` with CRUD, auto-merge with `Projects.All()`, active project persistence (`Store.Settings.ActiveProjectId`), atomic write + Shrink Guard + `ProjectChanged` event.
+  2. `ProjectPage` (`"project"`) with:
+     - Clean header bar: Project switcher dropdown + `+ New project` dialog + Kind/Preset selector (`Code`, `Factory Reports`, `Strategy`, `Focus`) + Project custom action bar + Sync status pill + `Undo layout` button.
+     - Reusable slot host rendering live native panels for the active project (`Agents` filtered chat pane, `Tasks & Notes` scoped view, `Documents & Files` scoped view, `Terminal` quick runner in `p.Folder`).
+  3. `TopBar` clickable Active Project chip (click opens switcher menu or jumps to `"project"`).
+  4. `Ctrl+K` (`AppSearch.cs`) `"Project"` scope + instant switch.
+  5. MCP tools: `project_list`, `project_switch`, `project_save` + `PageContext()` project keys.
+- **Verification Gate (`tools/test-project-workspace.ps1` + `tools/test-all.ps1`):**
+  - Create/save/reload 3 projects (`code`, `factory`, `strategy`) in isolated `--data` fixture.
+  - Assert task/note/chat/file scoping returns exact items per project with zero cross-project bleed.
+  - Assert project switching completes in **< 80 ms** (median of 10 switches) and restores `LastChatId` / `LastWorkbenchFile`.
+  - Assert `project_list` / `project_switch` / `project_save` MCP tools work and update `PageContext()`.
+  - `test-build.ps1` + `test-all.ps1` (27/27) + `test-ui-sweep.ps1 -Quick` (0 errors, 35 routes).
+
+#### Phase 6 — Built-In Code/File Workbench & Git Diff Review (Full VS Code Replacement)
+- **New files:** `src/CodeWorkbench.cs`, `src/GitDiff.cs`
+- **Modified files:** `src/ProjectPage.cs`, `src/MainForm.cs`, `src/ApiTools.Companion.cs`, `src/AssistantHarness.cs`
+- **Deliverables:**
+  1. `CodeWorkbench` native WinForms control (hosted as `"workbench"` and `"diff"` slots inside `ProjectPage`, and openable standalone):
+     - Async background file tree with instant filename filter box, ignoring `.git`, `node_modules`, `bin`, `obj`, `build-test`, `dist` (skipping network scans via `DriveCache.IsSlowPath`).
+     - Multi-tab UTF-8/BOM/LF/CRLF-preserving editor with line numbers, lightweight regex syntax coloring (`C#`, `PS1`, `JSON`, `HTML`, `JS`, `CSS`, `MD`, `PY`, `SQL`), `Ctrl+F` find, `Ctrl+S` atomic sibling-temp save, dirty dot indicator, and **strict unsaved-edit veto** on tab close / project switch / app exit.
+     - Async `Ctrl+Shift+F` project-wide text search (bounded file size `< 2 MB`, generation-cancelled, click hit jumps straight to file + line!).
+  2. `GitDiff.cs`:
+     - Worker-thread `git status --porcelain -uall` and `git diff --no-color` runner (5 s timeout, clean fallback to snapshot diff when folder is not a git repo).
+     - Color-coded hunk viewer (green `+`, red `-`, muted `@@`), **Stage file**, **Revert file** (with mandatory backup to `data\snapshots\revert-*.bak` first!), **Quick Commit** input, and **Send File / Diff to Agent** button (injects structured file/diff reference into the active project's Agent chat).
+  3. MCP tools: `workbench_open` (`path`, `line`), `workbench_diff` (`project_id` / `path`).
+- **Verification Gate (`tools/test-code-workbench.ps1` + `tools/test-all.ps1`):**
+  - Open LF and CRLF files, edit, verify line endings preserved after atomic `Ctrl+S`.
+  - Lock original file in fixture, assert failed save keeps tab dirty and preserves original content.
+  - Test unsaved-edit veto on tab close and project switch.
+  - Run `GitDiff` on a temporary git repo fixture: verify added/modified/deleted status, diff hunks, stage, revert (asserting `.bak` created in `data\snapshots\`), and non-git fallback.
+  - Test `Ctrl+Shift+F` search + `workbench_open`/`workbench_diff` MCP tools.
+  - `test-build.ps1` + `test-all.ps1` (28/28).
+
+#### Phase 7 — Agent UI Reshaping Engine, Custom Actions & Custom Pages
+- **New files:** `src/UiReshape.cs`
+- **Modified files:** `src/ProjectPage.cs`, `src/MainForm.cs`, `src/Assistant.cs`, `src/AssistantHarness.cs`, `src/SidebarDialog.cs`, `src/ApiTools.cs`, `src/ApiTools.Companion.cs`
+- **Deliverables:**
+  1. `UiReshape` engine managing `layouts.json`, `actions.json`, `pages.json`, and 20-step `history.json` (`Apply`, `Undo`, `Redo`, strict validator).
+  2. Built-in curated layout presets (`code-default`, `factory-reports`, `strategy-meetings`, `focus-2col`).
+  3. Live hot-registration of `"custom:<slug>"` pages in `MainForm` sidebar (`BuildNav`) and `EnsurePage` without restarting the app — supporting both native slot layouts and `Live Canvas` HTML dashboards (`DashboardGen.cs`).
+  4. Live Custom Action execution engine (`prompt` → sends to Assistant/Project Agent; `tool` → runs `AgentMemory` dynamic tool; `mcp` → runs `ApiTools.Run`; `command` → runs in project folder; `open_page` / `layout` / `url`).
+  5. `Undo layout` chip in `ProjectPage` and `AssistantPanel` whenever `UiReshape.CanUndo == true`.
+  6. MCP tools: `ui_reshape`, `ui_action_manage`, `ui_page_manage` + updated `AssistantHarness.cs` Tier-1 prompt teaching the Assistant & Coding Agents how to reshape the workspace cleanly on natural Arabic/English requests.
+- **Verification Gate (`tools/test-agent-reshape.ps1` + `tools/test-all.ps1`):**
+  - Apply 5 sequential reshapes (`set_layout`, `add_slot`, `set_theme`, `ui_action_manage add`, `ui_page_manage create`), verify live UI state + JSON persistence across reload.
+  - Invoke `ui_reshape action="undo"` 5 times and `"redo"` 2 times; assert exact bit-for-bit restoration of prior state.
+  - Pass invalid payloads (unknown slot kind, 0 slots, invalid slug `../evil`, bad hex color) and assert strict rejection with ZERO state corruption.
+  - Execute a custom action of kind `mcp` and kind `layout` and verify result.
+  - `test-build.ps1` + `test-all.ps1` (29/29).
+
+#### Phase 8 — Visual Customization Studio (Drag-and-Drop, Per-Project Themes, Presets & Export/Import)
+- **New files:** `src/CustomStudio.cs`
+- **Modified files:** `src/ProjectPage.cs`, `src/SettingsForm.cs`, `src/TopBar.cs`, `src/Ui.cs`, `src/MainForm.cs`
+- **Deliverables:**
+  1. `CustomStudio` modal/embedded studio accessible from `ProjectPage` (`Customize…`) and `Settings → Customize workspace`:
+     - **Layout Designer tab:** Visual slot cards with drag-and-drop / Up-Down reorder, grid mode switcher (`3col`/`2col`/`2x2`/`focus`/`rows`), weight sliders, add/remove slot picker, and save-as-preset.
+     - **Per-Project Look tab:** Optional per-project override for Design (`flow`/`serq`/`soft`/`atelier`/`nordic`/`nexus`/`classic`), Light/Dark, custom Accent `#RRGGBB`, code font size, and density, applied instantaneously when switching projects (and cleanly reverting to global `Settings` for projects without overrides).
+     - **Custom Actions & TopBar tab:** Visual CRUD + reorder for global and per-project action buttons + checkboxes to hide/show individual `TopBar` telemetry chips (`TopBarHiddenChips`).
+     - **Profiles Export / Import:** Save/load validated `.aio-profile.json` bundles cleanly.
+  2. Full Light & Dark visual parity + narrow-window wrapping (`760×650`, `1100×700`, `1500×900`).
+- **Verification Gate (`tools/test-customization-sync.ps1` Part A + `tools/test-ui-sweep.ps1`):**
+  - Exercise layout preset save/apply, per-project theme override apply + fallback to global theme on switch, TopBar chip hiding, and `.aio-profile.json` export/import round-trip (plus malformed import rejection).
+  - Run `tools/test-ui-sweep.ps1` in Flow Light and Atelier Dark at `1100×700` and `1500×900` and **visually inspect the generated PNG contact sheets** (zero errors, zero clipped labels).
+
+#### Phase 9 — Live In-App & Cross-Device Sync Engine + Final Self-Contained Release
+- **New files:** `src/ProjectSync.cs`
+- **Modified files:** `src/ProjectPage.cs`, `src/TopBar.cs`, `src/SettingsForm.cs`, `src/TeamNet.cs`, `src/App.cs`, `src/ApiTools.Companion.cs`
+- **Deliverables:**
+  1. **Tier A Live Event Bus (`ProjectSync.WatchActive(folder)`):**
+     - Debounced (350 ms) `FileSystemWatcher` for the active project folder (skipped on `DriveCache.IsSlowPath`, filtered against `.git\objects`, `build-test`, `node_modules`).
+     - Connects `Store.TasksChanged`, `Store.NotesChanged`, `AgentStore` turn completion, `SqliteVault` index updates, and `FileSystemWatcher` into live UI refresh on `ProjectPage` and `CodeWorkbench` (auto-reloading clean open files; showing a non-destructive `"File changed on disk — Reload / Diff"` bar on dirty open files!).
+  2. **Tier B Conflict-Free Multi-Device / Team Profile Sync (`ProjectSync.SyncNow()`):**
+     - Syncs `Projects`, `Layouts`, `Actions`, `Pages`, and `VisualSettings` via encrypted/signed `TeamNet` share (`<TeamShare>\sync\<deviceId>\bundle.enc`) OR configured local/shared `Settings.SyncFolder`.
+     - Mandatory pre-merge local backup (`data\snapshots\pre-sync-*.json`), per-item UTC LWW + `DeviceId` tie-break + 30-day deletion tombstones.
+     - Non-blocking background sync timer (60 s when enabled) + `"Sync now"` button + live status pill (`Synced` / `Syncing…` / `Offline — local changes safe`).
+  3. **Full Release, Documentation & GitHub Sync:**
+     - Run full `tools\test-all.ps1` (**30/30 suites PASS** including live `office-com`, `team-security`, `upgrades`, and all 4 new suites).
+     - Run `tools\test-ui-sweep.ps1` across Flow Light & Atelier Dark and visually inspect contact sheets.
+     - Save rollback backups outside repo, build self-contained `AllInOne.exe` via `build.ps1`, assert `--selftest` exit 0, all 6 manifest resources, decompressed `tools.ffmpeg.exe.gz` > 50 MB, clean `--data <temp> --exit` smoke test (0 `error.log`), package `dist\All-in-One-portable.zip` via `tools\make-dist.ps1`, install to repo root & `%LocalAppData%\Programs\All in One\AllInOne.exe`, and relaunch cleanly.
+     - Update `IMPLEMENTATION_PLAN.md`, `HISTORY.md`, `LESSONS.md`, `docs/maintenance.md`, and `skills/all-in-one-maintenance/SKILL.md`, then open PR to `main` and fast-forward after Windows CI auto-merge.
+- **Verification Gate (`tools/test-customization-sync.ps1` Part B + full release gate):**
+  - Simulate 2 independent devices (`dev-A`, `dev-B`) syncing through a temp shared folder: verify LWW merge, deterministic tie-breaking, deletion tombstone propagation, pre-sync snapshot creation, and clean offline resilience when the sync folder disappears mid-run.
+  - Simulate external file modification while a file is open in `CodeWorkbench` (clean tab auto-reloads; dirty tab preserves user edit and flags reload/diff banner).
+
+---
+
+### 5.5 Phase 5–9 Tracking Matrix (For Codex Sol 6.2 High Progress Updates)
+| Phase | Status | Primary New Files | New Verification Suite |
+|---|---|---|---|
+| **Phase 5** | **LOCAL GATES PASSED (2026-12-02)** | `src/ProjectStore.cs`, `src/ProjectPage.cs` | Project workspace and full suite (27/27). Median switch 1.15 ms. Quick sweep 35 routes, 0 errors. GitHub publication pending. |
+| **Phase 6** | **PLANNED** | `src/CodeWorkbench.cs`, `src/GitDiff.cs` | `tools/test-code-workbench.ps1` |
+| **Phase 7** | **PLANNED** | `src/UiReshape.cs` | `tools/test-agent-reshape.ps1` |
+| **Phase 8** | **PLANNED** | `src/CustomStudio.cs` | `tools/test-customization-sync.ps1` (Part A) + `test-ui-sweep.ps1` |
+| **Phase 9** | **PLANNED** | `src/ProjectSync.cs` | `tools/test-customization-sync.ps1` (Part B) + `test-all.ps1` (30/30) + Release Gate |

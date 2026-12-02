@@ -2,6 +2,22 @@
 
 Newest first. One entry per task: date, what was asked, what was done, proof, what is still open.
 
+## 2026-12-02 — Phase 5 Project Hub and active project switching
+
+- Added saved and discovered project profiles, the Project Hub, the active project chip, the `Ctrl+K` Project scope and three project MCP tools. The hub filters tasks, notes, chats and files by project, restores the selected chat and saves terminal drafts across switches. Running chats block the switch until the turn ends or is stopped.
+- Current source passed `test-build.ps1`, `test-project-workspace.ps1` and `test-all.ps1` with 27 suites including live Office COM. The isolated ten-switch median was 1.15 ms. Tests covered project reload, exact scope matching, discovered profile persistence, the active profile and terminal draft recovery.
+- `test-ui-sweep.ps1 -Quick` captured 35 routes at 1500×900 in Soft Light with zero errors. The existing sparse offline Accounts screen produced one notice. The Project Hub screenshot was inspected.
+- The installed release still corresponds to the preceding milestone. Workbench file restoration opens the file in Phase 6. Custom actions and layout undo arrive in Phase 7, and sync status arrives in Phase 9. GitHub publication pending.
+
+## 2026-12-02 — Living Project Super-Workspace, Agent UI Reshaping, Full Customization & Sync plan (Rev 1 + Codex Sol 6.2 High Spec)
+
+- Asked: design a clear non-technical plan to make All in One the owner's full-time daily workspace without needing VS Code, Claude Code PC, Codex PC, or any external agent app — and then produce a full detailed engineering execution spec tailored for **Codex Sol 6.2 High** to code Phases 5–9 end-to-end.
+- Done:
+  - Wrote and published the interactive RTL Egyptian Arabic plan page [living-project-workspace.html](docs/plans/living-project-workspace.html) following `skills/plan-page/SKILL.md` and `skills/anti-slop-web-design/SKILL.md` (with live interactive project switching, simulated Agent reshape commands + 1-click Undo, Light/Dark toggle, SVG workflow diagram, design traps, performance contracts, and 5 ordered delivery phases).
+  - Appended Section 5 (**Phases 5–9 — Codex Sol 6.2 High Execution Spec**) into root [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) with verified `file:line` seams against the `2026-12-02` modularized codebase, exact C# 5 data contracts (`ProjectProfile`, `WorkspaceLayoutSpec`, `SlotSpec`, `CustomActionDef`, `CustomPageDef`, `LayoutHistoryEntry`, `SyncBundle`), 8 new MCP tools, strict C# 5 / saved-work / `< 80 ms` latency invariants, 4 deterministic PowerShell test suites (`test-project-workspace.ps1`, `test-code-workbench.ps1`, `test-agent-reshape.ps1`, `test-customization-sync.ps1`), and a copy-paste kickoff prompt for Codex Sol 6.2 High.
+- Proof: verified all 4 internal anchors in the HTML plan page, inspected live `2576×1408` desktop render inside All in One Browser, and verified every referenced `src/*.cs` seam and line count directly against the current checkout. No runtime code modified yet.
+- Open: ready for handoff to Codex Sol 6.2 High to implement Phases 5–9 sequentially.
+
 ## 2026-12-02 — 4-Pillar Upgrade: Ctrl+K Vault/Memory/Tools, Workspace Modes, Brain UI, Snapshots & Shrink Guard, Cron Dry-Run, Smart Mail MCP, Perf & Modular Split
 
 - Asked: identify the highest-impact ways to make All in One better and implement all 4 pillars end-to-end.

@@ -68,6 +68,7 @@ namespace StickyPro
                     AddDirFromPath(candidates, Str(ctx, "note"), true);
                     AddDirFromPath(candidates, Str(ctx, "explorer_folder"), false);
                     AddDirFromPath(candidates, Str(ctx, "folder"), false);
+                    AddDirFromPath(candidates, Str(ctx, "project_folder"), false);
                     AddDirFromPath(candidates, Str(ctx, "documents_current"), true);
                 }
             }
@@ -151,6 +152,7 @@ namespace StickyPro
             sb.AppendLine("- Visual-First Live Communication Canvas: Whenever explaining architecture, logic, multi-step workflows, report comparisons, plans, or technical concepts, proactively draw interactive studio-grade visuals in the embedded Browser using canvas_update or dashboard_publish (custom interactive SVG diagrams, animated data flows, crisp telemetry cards, minimal Egyptian Arabic labels, Obsidian Dark + Warm Drafting Paper OKLCH palette, spring motion — strictly following skills/anti-slop-web-design/SKILL.md, ZERO AI slop, ZERO walls of text), auto-flip to Browser, and keep the chat text reply very short.");
             sb.AppendLine("Available All in One MCP tools (all-in-one):");
             sb.AppendLine("- Live context, screenshot & navigation: page_context, open_page, workspace_mode, app_status, app_screenshot, search_all, notify.");
+            sb.AppendLine("- Projects: project_list shows the registry and active project. project_switch selects a project by ID; project_save edits its profile. Use page_context to confirm the active folder before working in it.");
             sb.AppendLine("- Mail (on-demand Knox archive + SEEG Mail API): mail_folders, mail_search, mail_read, mail_send_seeg (dry-run by default; fixed sender SEEG.AX@samsung.com; test to owner first).");
             sb.AppendLine("- Documents (Excel/Word/PowerPoint/PDF): documents_list, document_open (with optional edit true/false), document_switch, document_save.");
             sb.AppendLine("- Live Office COM & bulk extraction (NASCA DRM-safe): excel_info, excel_read, excel_write, excel_formula, excel_sheet_add, excel_format, word_read, word_write, ppt_read, ppt_write, office_extract.");
