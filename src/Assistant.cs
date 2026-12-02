@@ -113,6 +113,7 @@ namespace StickyPro
             modeBar.Controls.Add(btnWorkspace);
             modeBar.Controls.Add(btnRec);
             modeBar.Controls.Add(ModeBtn("Build workflow", "Turn the last recording into a reusable workflow", delegate { BuildLastRecording(); }));
+            modeBar.Controls.Add(ModeBtn("Brain", "Inspect and edit Memory, Goals, Vault SQL, Skills, Tools & Recordings", delegate { BrainWindow.Open(FindForm(), "memory"); }));
 
             // Live Companion Status bar: shows current page awareness and updates live on AssistantHarness.Activity.
             statusBar = new Label
@@ -267,13 +268,18 @@ namespace StickyPro
 
         void BuildLastRecording()
         {
+            BuildRecording("latest");
+        }
+
+        public void BuildRecording(string recordingId)
+        {
             if (pane == null || pane.Busy || WorkflowRecorder.IsRecording)
             {
                 statusBar.Text = "Finish the current activity before building a workflow.";
                 return;
             }
 
-            var result = WorkflowRecorder.Get("latest");
+            var result = WorkflowRecorder.Get(string.IsNullOrWhiteSpace(recordingId) ? "latest" : recordingId);
             object state, count, id;
             if (!true.Equals(result["ok"]) || !result.TryGetValue("status", out state) || !Equals(state, "completed") ||
                 !result.TryGetValue("stepCount", out count) || Convert.ToInt32(count, CultureInfo.InvariantCulture) == 0 ||

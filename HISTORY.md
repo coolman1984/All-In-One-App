@@ -2,6 +2,121 @@
 
 Newest first. One entry per task: date, what was asked, what was done, proof, what is still open.
 
+## 2026-12-02 — Phase 5 Project Hub and active project switching
+
+- Added saved and discovered project profiles, the Project Hub, the active project chip, the `Ctrl+K` Project scope and three project MCP tools. The hub filters tasks, notes, chats and files by project, restores the selected chat and saves terminal drafts across switches. Running chats block the switch until the turn ends or is stopped.
+- Current source passed `test-build.ps1`, `test-project-workspace.ps1` and `test-all.ps1` with 27 suites including live Office COM. The isolated ten-switch median was 1.15 ms. Tests covered project reload, exact scope matching, discovered profile persistence, the active profile and terminal draft recovery.
+- `test-ui-sweep.ps1 -Quick` captured 35 routes at 1500×900 in Soft Light with zero errors. The existing sparse offline Accounts screen produced one notice. The Project Hub screenshot was inspected.
+- The installed release still corresponds to the preceding milestone. Workbench file restoration opens the file in Phase 6. Custom actions and layout undo arrive in Phase 7, and sync status arrives in Phase 9. GitHub publication pending.
+
+## 2026-12-02 — Living Project Super-Workspace, Agent UI Reshaping, Full Customization & Sync plan (Rev 1 + Codex Sol 6.2 High Spec)
+
+- Asked: design a clear non-technical plan to make All in One the owner's full-time daily workspace without needing VS Code, Claude Code PC, Codex PC, or any external agent app — and then produce a full detailed engineering execution spec tailored for **Codex Sol 6.2 High** to code Phases 5–9 end-to-end.
+- Done:
+  - Wrote and published the interactive RTL Egyptian Arabic plan page [living-project-workspace.html](docs/plans/living-project-workspace.html) following `skills/plan-page/SKILL.md` and `skills/anti-slop-web-design/SKILL.md` (with live interactive project switching, simulated Agent reshape commands + 1-click Undo, Light/Dark toggle, SVG workflow diagram, design traps, performance contracts, and 5 ordered delivery phases).
+  - Appended Section 5 (**Phases 5–9 — Codex Sol 6.2 High Execution Spec**) into root [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) with verified `file:line` seams against the `2026-12-02` modularized codebase, exact C# 5 data contracts (`ProjectProfile`, `WorkspaceLayoutSpec`, `SlotSpec`, `CustomActionDef`, `CustomPageDef`, `LayoutHistoryEntry`, `SyncBundle`), 8 new MCP tools, strict C# 5 / saved-work / `< 80 ms` latency invariants, 4 deterministic PowerShell test suites (`test-project-workspace.ps1`, `test-code-workbench.ps1`, `test-agent-reshape.ps1`, `test-customization-sync.ps1`), and a copy-paste kickoff prompt for Codex Sol 6.2 High.
+- Proof: verified all 4 internal anchors in the HTML plan page, inspected live `2576×1408` desktop render inside All in One Browser, and verified every referenced `src/*.cs` seam and line count directly against the current checkout. No runtime code modified yet.
+- Open: ready for handoff to Codex Sol 6.2 High to implement Phases 5–9 sequentially.
+
+## 2026-12-02 — 4-Pillar Upgrade: Ctrl+K Vault/Memory/Tools, Workspace Modes, Brain UI, Snapshots & Shrink Guard, Cron Dry-Run, Smart Mail MCP, Perf & Modular Split
+
+- Asked: identify the highest-impact ways to make All in One better and implement all 4 pillars end-to-end.
+- Done:
+  1. **UX & Focus:**
+     - `src/AppSearch.cs`: added `Vault`, `Memory`, and `Tool` (dynamic tools, skills, recordings) scopes to `Ctrl+K`, wrapped `ScopeBar` cleanly onto 2 rows, added quick actions for Assistant Brain, Scheduled jobs Dry-Run, and Workspace Modes, and cleared all 3 `CS0108` warnings.
+     - `src/Data.cs`, `src/SidebarDialog.cs`, `src/MainForm.cs`: added non-destructive sidebar **Workspace Modes** (`all`, `daily`, `dev`, `files`) via top sidebar `NavItem` switcher, right-click menu, `PageContext()["workspace_mode"]`, and `workspace_mode` MCP tool without altering `NavHidden`.
+     - `src/BrainWindow.cs`, `src/Assistant.cs`: built a 4-tab Light/Dark **Assistant Brain Manager** (`Memory & Goals`, `Vault (SQL)`, `Skills & Tools` with Run/Test, `Recordings` with step-by-step preview + Build with Assistant) wired to a `Brain` button on `AssistantPanel`.
+  2. **Reliability & Data Safety (`never-lose-a-note` completion):**
+     - `src/Data.cs`, `src/AgentStore.cs`, `src/SettingsForm.cs`: added automatic 10-day Daily Snapshots (`data\snapshots\daily-YYYY-MM-DD\`), >50% Shrink Guard for core collections and Agent chats (`data\snapshots\shrink-*.json`), bounded transient-lock retries on `Read<T>` and `WriteText`, and a `"Snapshots..."` dialog under Settings → Your data.
+     - `src/BrowserAuto.cs`, `src/Browser.cs`, `src/TeamPage.cs`: added `PrepareKeyboardTarget` (`DialogOpen` fast-fail + bounded 1.5 s `Page.bringToFront` + view focus) before `FillOne`/`Key` to prevent intermittent Edge keyboard stalls while preserving strict no-replay timeout safety; cleared remaining `CS0108` warnings.
+  3. **Automation Dry-Run & Smart Mail MCP:**
+     - `src/CronEngine.cs`, `src/CronWindow.cs`: added zero-side-effect `DryRunJob` / `cron_manage action="dry_run"` and a `"Dry run"` button in Scheduled jobs.
+     - `src/Mail.cs`, `src/MailApi.cs`, `src/ApiTools.cs`, `src/ApiTools.Companion.cs`, `src/AssistantHarness.cs`: added `Mail.ParseToDict` and 4 bounded on-demand mail MCP tools (`mail_folders`, `mail_search`, `mail_read` over Knox `.mysingle` with plain-MIME-first + bounded Word COM fallback; `mail_send_seeg` implementing SEEG Mail API `GenericSend` v1.2.0 natively with fixed `SEEG.AX@samsung.com` sender, proxy bypass, 3.5 MB limit, multi-recipient guard, and dry-run default).
+  4. **Performance, Modularity & Cleanup:**
+     - `src/Ui.cs`, `src/SettingsForm.cs`, `src/Terminal.cs`, `src/App.cs`: cached `Ui.Installed()` and `Ui.InstalledFontFamilies()`, used `BeginUpdate`/`AddRange` in `SettingsForm`, added background `Term.WarmupAsync()` + font-cache warmup + `TerminalPage` layout batching.
+     - Split the 3 largest monoliths cleanly with zero behavior change: `Agents.cs` (3,686 → 2,144 lines + `AgentStore.cs` 545 + `AgentRunner.cs` 611 + `ChatView.cs` 434), `OfficeCom.cs` (2,380 → 647 + `OfficeExtract.cs` 1,752), and `ApiTools.cs` (2,146 → 946 + `ApiTools.Companion.cs` 1,222). Removed stale `AllInOne.updated.exe`.
+- Proof & Release:
+  - Added `tools/test-upgrades.ps1` and registered it in `tools/test-all.ps1`.
+  - Ran `tools\test-all.ps1`: **26/26 suites passed (`ALL CHECKS PASSED`)**, including live `office-com`, `team-security` (67 checks), and `upgrades` (`Settings=367ms`, `Terminals=219ms`).
+  - Ran `tools\test-ui-sweep.ps1 -Quick` across 34 routes (`0 errors`, 1 expected offline sparse-Accounts notice; `14 searches = 242 ms`) and visually inspected `sheet-soft-light-1500x900.png`.
+  - Saved rollback backups in `%LocalAppData%\AllInOne\rollback-20261202\`, built & verified `AllInOne.exe` (`90,013,184` bytes / `85.84 MB`, SHA-256 `5637D3DA7B3DE5C69C4DA0848FBE078A97ABCBBB0A1159222472B944BCBED044`), verified `--selftest` and all 6 embedded manifest resources (`tools.ffmpeg.exe.gz` decompressed `211.93 MB`), clean `--data <temp> --exit` smoke test (`0 error.log`), updated `dist\All-in-One-portable.zip` (`83.15 MB`) and `%LocalAppData%\Programs\All in One\AllInOne.exe`.
+- Open: live owner verification of Knox Portal in Browser and live `mail_send_seeg` test-to-owner when needed; GitHub PR merge check.
+
+## 2026-11-30 — Full bug discovery (13 fixes), 25/25 suite pass, and final AllInOne.exe built & installed
+
+- Asked: discover all bugs across the project, fix them, test thoroughly, build and install the final `AllInOne.exe` release, and update docs/lessons/skills automatically.
+- Discovered & fixed (13 bugs total across two passes):
+  1. `src/OfficeCom.cs` + `tools/test-office-com.ps1`: Word's PDF converter failed (`Word cannot start the converter PDF Files.`) and `TryExtractPdfTextFallback` returned empty text on Word-exported PDFs (`<hex>` CID glyph IDs + `/ToUnicode` CMap tables). Upgraded `TryExtractPdfTextFallback` in pure C# 5 to parse `/ToUnicode` CMap (`beginbfchar`/`beginbfrange`) and decode `<hex>` strings + spaces; moved synthetic plain-PDF test fixture to `%TEMP%` outside NASCA DRM on `D:\WORK\`.
+  2. `src/TeamRemote.cs`: `CaptureScreen()` threw `Win32Exception: The handle is invalid` when the desktop DC was unavailable (locked screen/UAC/non-interactive session) and leaked `EncoderParameters`/`EncoderParameter` per frame. Added `Win32Exception` fallback frame, safe virtual-screen bounds, `using` disposal, and removed unused `lastFrame`.
+  3. `src/Activity.cs`: `ReadOffice()` invoked `Item` with `GetProperty` only (failing on Word COM with `'Item' is not a property.`) and logged transient `DISP_E_BADINDEX`, RPC disconnect (`0x800706BA`/`0x800706BE`), and `IDispatch` errors from `data\error.log`. Switched to `GetProperty | InvokeMethod`, skipped `DISP_E_BADINDEX` per item, and silenced normal closing/busy states.
+  4. `src/Ui.cs`: `OwnedMenu` `Closed` handler called `Later(250, () => m.Dispose())` unconditionally (`Fatal: ObjectDisposedException` in `data\error.log`). Guarded with `if (!m.IsDisposed && !m.Visible) m.Dispose();`.
+  5. `src/Browser.cs`: `Open(url)`, `OpenPath`, and `OpenOrReloadFile` called before visiting `Browser` wiped saved `Store.Settings.BrowserTabs` and bypassed `WebViewHost.Runtime()`; `Env()` stayed permanently stuck if faulted; WebView2 callbacks lacked `IsDisposed` guards when closing tabs mid-load. Added `EnsureStarted`, preserved saved tabs, allowed faulted `env` retry, and guarded disposed tab controls. Also includes the Knox Portal HTTP/mixed-content fix from 2026-11-29 in the shipped binary.
+  6. `src/MdWeb.cs` & `src/MailPage.cs`: called `WebViewHost.Runtime()` before `CoreWebView2Environment.CreateAsync` and added post-`await` `IsDisposed` checks.
+  7. `src/Terminal.cs` & `src/Overlay.cs`: guarded `Width <= 0 || Height <= 0` before `new LinearGradientBrush(...)` and cell clipping to prevent GDI+ `OutOfMemoryException` on narrow/collapsed layouts.
+  8. `src/Program.cs`: `--selftest` now verifies all 6 required embedded manifest resources (`ChatSlides.pptx`, `md.marked.js`, `tools.ffmpeg.exe.gz`, and all 3 `webview2.*` DLLs).
+  9. `src/Install.cs`: `CopyDataIfNew()` now uses `DataFiles.CopyBackupTree` (SQLite backup snapshot API instead of raw `vault.db` + `-wal` copy) and `Install.Run()` signals `StickyNotesPro_Exit_v1` even when running `AllInOne` is elevated (`MainModule` inaccessible).
+  10. `build.ps1`: detects running `AllInOne` even when `.Path` is `$null` (elevated process or PowerShell 7), signals `StickyNotesPro_Exit_v1` + `--exit`, and verifies `AllInOne.exe` is unlocked before compiling.
+  11. `src/MainForm.cs`, `tools/test-ui-sweep.ps1`, `docs/maintenance.md`: removed dead `mailPage`/`navMail` fields and removed disabled `mail` route from the UI sweep (34 reachable routes).
+- Proof & release installation:
+  - `tools\test-all.ps1` passed **25/25 suites** (`ALL CHECKS PASSED`, including live `office-com` with PDF extraction and `team-security` with 67 checks); `tools\test-ui-sweep.ps1 -Quick` passed with **0 errors** across 34 routes.
+  - Saved rollback backups of both previous binaries in `%LocalAppData%\AllInOne\rollback-20261130\`.
+  - Built and installed `AllInOne.exe` (`89,943,552` bytes / `85.78 MB`, SHA-256 `CEEC66B10015FE04D091CCDFB0DA728AD11739F61AEAA1347E4093E3C334F096`) to both repo root (`All in One.lnk`) and `%LocalAppData%\Programs\All in One\AllInOne.exe` (Desktop/Start Menu shortcuts), plus updated `dist\AllInOne.exe` and `dist\All-in-One-portable.zip` (`85,120 KB`).
+  - Verified `--selftest` (exit 0, all 6 resources), decompressed `tools.ffmpeg.exe.gz` (`211.93 MB` / `222,229,504` bytes), clean `--data <temp>` + `--exit` smoke test (`0` `error.log`), and relaunched live on the desktop with `0` new `error.log` entries.
+- Open: owner live check of `http://w1.samsung.net/portalapp/home` in Browser; GitHub PR sync when ready.
+
+## 2026-11-30 — Updated project reply-style & auto-docs rule
+
+- Asked: save the reply-style rule (answer ONLY in Egyptian Arabic — very short, simple, logical, clear, organized, and categorized) and automatic documentation updates (`skills/`, `HISTORY.md`, `LESSONS.md`, full docs) in project Markdown.
+- Done: updated `## Reply style` in `AGENTS.md` and `CLAUDE.md` (keeping both instruction files in sync) and recorded the change in `HISTORY.md`.
+- Proof: verified edits in `AGENTS.md`, `CLAUDE.md`, and `HISTORY.md`. No code or build changes.
+- Open: none.
+
+## 2026-11-29 — Knox Portal mail blank in the app browser (source only, not built)
+
+- Asked: `w1.samsung.net/portalapp/home` shows mail in Chrome but only the Knox header (blank body) in the Browser page.
+- Evidence: Chrome loads the portal over `http` ("Not secure"); the app tab was `https://` because `Browser.Url()` prefixes `https://` to typed addresses. Likely cause: the https page blocks the portal's http mail frame (mixed content) or same-origin frame rules. Not proven: the console probe (`build-test\probe-knox.ps1`) needed tool approval and did not run.
+- Change in `src/Browser.cs`: WebView2 starts with `--allow-running-insecure-content` and `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnabled,HttpsFirstModeV2ForEngagedSites`; a typed address without a scheme reuses the scheme that site last loaded with (local names and IPs get http).
+- Open: build (`tools\test-build.ps1`) and the live check were blocked by the session's tool permissions. Owner to build, restart the app, and open `http://w1.samsung.net/portalapp/home` once.
+
+## 2026-11-26 — Live Mail acceptance check
+
+- Opened the installed executable on the user's interactive Windows desktop. The real Inbox listed 42,534 messages, and the first session indexed 24 headers automatically.
+- The native list accepted a selection, but the preview probe timed out at 45 seconds and later could no longer see the active Mail list. A separate full read of a NASCA-protected Inbox sample through the installed executable's reader also failed to complete within 30 seconds. Fast live switching remains unverified.
+- A separate protected header read succeeded through Word COM in 19.3 seconds. The installed app was still running on the interactive desktop at closeout.
+
+## 2026-11-26 — Mail loads headers in batches
+
+- The owner reported that opening Mail appeared to read the entire archive. The previous worker serialized the reads but queued every folder, searched all entries for each next job, and rejected the ten-column cache rows it wrote.
+- Mail now opens with a bounded pass of 24 recent headers for the active folder. Load more headers requests 64 at a time. The worker gives the latest selection priority, opens unreadable files through Word COM, and defers files above 1 MiB to message selection. Folder scans, filtering, sorting and HTML generation run off the UI thread. New headers append to the existing cache.
+- The Windows build and isolated Mail check passed. The fixture started with one cached header and 152 Inbox messages, loaded 24 more headers, skipped an obsolete selection, opened a deferred large message, and reused its header on Refresh. The release self-test passed with all six embedded resources, and the packaged FFmpeg reported H.264 and AAC encoders. Performance on the live protected archive remains unmeasured.
+- The Mail fixture appeared in the offline 35-route sweep with zero errors. The sweep reported one sparse Accounts screen. Word COM read a disposable copy of one NASCA-protected header in 12.9 seconds, including startup. Installed and verified `AllInOne.exe` with SHA-256 `F5503F5C5CE4A20EFDCF68E241423B1535840902AC968F07D0C4D93F6F3EC1D9`. The existing shortcut targets this executable and the previous build is available locally for rollback.
+- The full Windows run passed Mail and 18 other suites. It reported failures in reliability, document close, Office COM export, workflow recording, Team and Team security. A separate build of the unchanged main branch also failed the reliability suite. The local Mail publication commit is `00fe84d`. GitHub sync is pending because the credential prompt failed and the network gateway blocked automatic approval review for the retry.
+
+## 2026-11-26 — Mail tab switched off, Team hidden, browser check
+
+- Asked: disable and hide the Mail tab (it caused problems), hide Team, make the browser work again.
+- Mail: removed from the sidebar, the page factory and the local API page list (code kept, unreachable). Team: hidden once through `Settings.NavHidden` (`TeamHiddenOnce`); right-click the sidebar > hidden pages brings it back.
+- Browser: no "Browser:" error in data\error.log. This Claude session became sandboxed (spawn EPERM, pipe and CIM access denied); WebView2 started from it crashes with msedgewebview2 breakpoint 0x80000003 even with a fresh profile, and those crash dialogs reached the owner's desktop. Browser tests from the sandbox are invalid, so the app was not launched from it. Possible app-side cause removed with Mail: MailPage created a WebView2 environment before `WebViewHost.Runtime()` set the loader folder.
+- Proof: build OK, real exe built and copied to dist. Open: owner starts the app by double-click and confirms the browser.
+## 2026-11-26 — Mail page: the Knox Desktop mailbox inside the app
+
+- Asked: add the Knox Desktop mail functions as their own tab, study where the original gets its data, make a better version, read through COM, show mails as HTML like the original.
+- Studied Knox Desktop (`C:\mySingle\DesktopMessage`): its storage path is in `DesktopMessageEnv.xml` (`D:\WORK\OLD EMAILS\<epID>_<user>`); batch save writes one NASCA-wrapped MIME mail per `.mysingle` file (AUTO_INBOX, AUTO_OUTBOX, ML_T_USER\<box>, AUTO_NOTICE/PROCESSED/SUBMITTED). Its own database `mysingleV7` is encrypted and its `Knox.DesktopMessage.McpHost.exe` refuses tools without an SSO token, so neither is used.
+- Built `src/MailBox.cs` (folder scan, header index cached in `<data>\mail\index.tsv`, one hidden Word worker on an STA thread: reading first, indexing newest first and big files last, quits when idle, the app kills only its own Word pid on exit) and `src/MailPage.cs` (folders with counts, virtual list with Subject/From/Type/Date, instant search, All folders/Unread/Attached filters, sort, HTML reading pane in WebView2, attachments as links that open in Documents or their app, sender/conversation search). `Mail.BytesToHtml` saves attachments; `Mail.WordLines` fixes doubled line ends.
+- Proof: load of 56,448 saved mails in 3.9 s; Word header index ~0.4 s per mail with correct Korean names and To/Bcc; full read of a 0.7 MB mail in 6 s rendered "AX Strategy 2027" with a valid .pptx attachment link; assistant-harness, scheduled-jobs and the rest of test-all pass; office-com failed because Excel COM could not start on this PC (CO_E_SERVER_EXEC_FAILURE), unrelated. Real exe built and launched.
+- Open: not checked on screen by the owner yet; read-only (no reply/send, read state not changed); the first full index of all mails takes hours in the background (cached afterwards).
+## 2026-11-23 — Independent Gemini and Codex reviews from a Claude brief
+
+- Recovered the requested Chrome conversation and draft through accessibility. Sent the same text brief to Gemini 4 Neon and Codex GPT-6.2 Sol, verified that both returned complete reviews, and compiled the results for the owner. The original visuals remain outside the evidence reviewed.
+
+## 2026-11-23 — Saved a Claude prompt in All in One
+
+- Saved the requested user message from the existing Claude tab in All in One Prompts. Read back the new record and verified the verbatim text, title, category and tags.
+
+## 2026-11-23 — Existing Chrome tab inspection
+
+- Inspected the requested tab and reported the visible conversation and preview. Verified the window and page through Windows accessibility after screen capture returned the desktop background.
+
 ## 2026-11-23 — Quieter Windows desktop
 
 - The owner flagged the generic visual style after the compact-layout pass. The shared desktop now uses plain page titles, lower-emphasis buttons, cleaner navigation and list selection, and labeled telemetry instead of status pills. The default Flow palette uses neutral surfaces.

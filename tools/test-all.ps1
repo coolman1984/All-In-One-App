@@ -7,9 +7,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 $failed = @()
 $checks = @(
     'regressions','reliability','forms','dashboard','layout','office-edit','document-close','capture',
-    'snip-output','recorder','visual','responsiveness','explorer-paint','agent-conversations','leader-team',
+    'snip-output','recorder','visual','responsiveness','mail','explorer-paint','agent-conversations','leader-team',
     'saved-work','assistant-harness','office-com','sqlite-vault','hermes-memory','workflow-recorder',
-    'scheduled-jobs','team','team-security'
+    'scheduled-jobs','team','team-security','upgrades','project-workspace'
 )
 if ($Hosted) {
     $checks = $checks | Where-Object { $_ -ne 'office-com' }

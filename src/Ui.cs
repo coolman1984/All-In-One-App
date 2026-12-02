@@ -72,10 +72,37 @@ namespace StickyPro
             Big = new Font(head, 14f * h, hs); Metric = new Font(head, 24f * h, hs);
             Title = new Font(head, 17f * h, hs); Kpi = new Font(head, 20f * h, hs);
         }
+        static readonly Dictionary<string, bool> installedFontCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        static string[] cachedFontFamilies;
+
         public static bool Installed(string family)
         {
             if (string.IsNullOrEmpty(family)) return false;
-            try { using (var test = new Font(family, 10f)) return string.Equals(test.Name, family, StringComparison.OrdinalIgnoreCase); } catch { return false; }
+            lock (installedFontCache)
+            {
+                bool hit;
+                if (installedFontCache.TryGetValue(family, out hit)) return hit;
+            }
+            bool ok = false;
+            try { using (var test = new Font(family, 10f)) ok = string.Equals(test.Name, family, StringComparison.OrdinalIgnoreCase); } catch { }
+            lock (installedFontCache) installedFontCache[family] = ok;
+            return ok;
+        }
+
+        public static string[] InstalledFontFamilies()
+        {
+            var cached = cachedFontFamilies;
+            if (cached != null) return cached;
+            var names = new List<string>();
+            try
+            {
+                foreach (var f in FontFamily.Families) { using (f) names.Add(f.Name); }
+            }
+            catch { }
+            if (names.Count == 0) names.Add("Segoe UI");
+            cached = names.ToArray();
+            cachedFontFamilies = cached;
+            return cached;
         }
         // Look settings that are read while painting: custom accent, corner radius scale, card shadows.
         public static Color? CustomAccent;
@@ -628,7 +655,8 @@ namespace StickyPro
             m.Font = Base;
             m.Closed += delegate
             {
-                if (!m.Bound && (m.SourceControl == null || m.SourceControl.ContextMenuStrip != m)) Later(250, () => m.Dispose());
+                if (!m.Bound && (m.SourceControl == null || m.SourceControl.ContextMenuStrip != m))
+                    Later(250, () => { if (!m.IsDisposed && !m.Visible) m.Dispose(); });
             };
             ThemeMenu(m);
             return m;

@@ -41,15 +41,25 @@ namespace StickyPro
 
         // ---------- shells ----------
         static string pwsh, wt;
-        static bool probed;
+        static volatile bool probed;
+        static readonly object probeLock = new object();
+        public static void WarmupAsync()
+        {
+            if (probed) return;
+            ThreadPool.QueueUserWorkItem(delegate { try { Probe(); } catch { } });
+        }
         static void Probe()
         {
             if (probed) return;
-            probed = true;
-            string pf = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
-            string apps = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "", @"Microsoft\WindowsApps");
-            pwsh = Find("pwsh.exe", new[] { Path.Combine(pf, @"PowerShell\7\pwsh.exe"), Path.Combine(pf, @"PowerShell\7-preview\pwsh.exe"), Path.Combine(apps, "pwsh.exe") });
-            wt = Find("wt.exe", new[] { Path.Combine(apps, "wt.exe") });
+            lock (probeLock)
+            {
+                if (probed) return;
+                string pf = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
+                string apps = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "", @"Microsoft\WindowsApps");
+                pwsh = Find("pwsh.exe", new[] { Path.Combine(pf, @"PowerShell\7\pwsh.exe"), Path.Combine(pf, @"PowerShell\7-preview\pwsh.exe"), Path.Combine(apps, "pwsh.exe") });
+                wt = Find("wt.exe", new[] { Path.Combine(apps, "wt.exe") });
+                probed = true;
+            }
         }
         static string Find(string exe, string[] known)
         {
@@ -448,6 +458,7 @@ namespace StickyPro
                 m.Items.Add("Open in File Explorer", null, delegate { try { System.Diagnostics.Process.Start("explorer.exe", "\"" + id + "\""); } catch { } });
             };
 
+            SuspendLayout();
             Controls.Add(shelf);
             Controls.Add(rowsHost);
             Controls.Add(preview);
@@ -458,6 +469,7 @@ namespace StickyPro
             Ui.Theme(this);
             FillWorkspaces();
             LoadWs();
+            ResumeLayout(true);
         }
 
         // Wide window: the live preview sits on the right at full height (pane rows on the left);
@@ -823,12 +835,14 @@ namespace StickyPro
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int cols, rows; Term.Grid(ws.Layout, out cols, out rows);
             var area = new Rectangle(0, Ui.S(4), Width - 1, Height - Ui.S(10));
+            if (area.Width <= 0 || area.Height <= 0) return;
             // "Screen" frame
             using (var path = Ui.Round(area, Ui.S(12)))
             {
                 using (var b = new LinearGradientBrush(area, Ui.Dark ? Color.FromArgb(30, 33, 42) : Color.FromArgb(226, 229, 238), Ui.Dark ? Color.FromArgb(20, 22, 28) : Color.FromArgb(206, 211, 224), 90f)) g.FillPath(b, path);
             }
             var inner = Rectangle.Inflate(area, -Ui.S(10), -Ui.S(10));
+            if (inner.Width <= 0 || inner.Height <= 0) return;
             int gap = ws.Mode == "panes" ? Ui.S(2) : Ui.S(6);
             cells.Clear();
             var bg = Color.FromArgb(14, 16, 22);
@@ -840,6 +854,7 @@ namespace StickyPro
                 int y0 = inner.Y + inner.Height * r / rows, y1 = inner.Y + inner.Height * (r + 1) / rows;
                 var cell = new Rectangle(x0, y0, x1 - x0 - gap, y1 - y0 - gap);
                 cells.Add(cell);
+                if (cell.Width <= 0 || cell.Height <= 0) continue;
                 var p = Term.PaneAt(ws, i);
                 using (var path = Ui.Round(cell, Ui.S(6)))
                 {

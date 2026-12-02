@@ -68,7 +68,11 @@ namespace StickyPro
             if (Array.Exists(args, a => a.ToLowerInvariant() == "--selftest"))
             {
                 var names = typeof(Program).Assembly.GetManifestResourceNames();
-                bool ok = Array.Exists(names, n => n == "ChatSlides.pptx") && Array.Exists(names, n => n == "md.marked.js") && Array.Exists(names, n => n.StartsWith("webview2."));
+                string[] required = { "ChatSlides.pptx", "md.marked.js", "tools.ffmpeg.exe.gz",
+                    "webview2.Microsoft.Web.WebView2.Core.dll", "webview2.Microsoft.Web.WebView2.WinForms.dll", "webview2.WebView2Loader.dll" };
+                bool ok = true;
+                for (int r = 0; r < required.Length; r++)
+                    if (!Array.Exists(names, n => n == required[r])) ok = false;
                 Environment.Exit(ok ? 0 : 3);
                 return;
             }

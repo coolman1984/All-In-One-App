@@ -325,6 +325,19 @@ namespace StickyPro
                 };
             }
 
+            if (act == "dry_run")
+            {
+                if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("id is required for cron_manage dry_run.");
+                CronJob target;
+                lock (stateLock)
+                {
+                    var jobs = LoadJobsLocked();
+                    target = jobs.FirstOrDefault(j => string.Equals(j.id, id.Trim(), StringComparison.OrdinalIgnoreCase));
+                }
+                if (target == null) throw new KeyNotFoundException("No cron job with id: " + id);
+                return DryRunJob(target);
+            }
+
             if (act == "run_now" || act == "retry")
             {
                 if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("id is required for cron_manage run_now.");
@@ -341,7 +354,7 @@ namespace StickyPro
                 return EvaluateJobCore(target, true, act == "retry");
             }
 
-            throw new ArgumentException("Unknown cron_manage action: " + action + ". Use list, create, follow_up, update, delete, run_now, or retry.");
+            throw new ArgumentException("Unknown cron_manage action: " + action + ". Use list, create, follow_up, update, delete, run_now, retry, or dry_run.");
         }
 
         // =====================================================================
@@ -369,6 +382,91 @@ namespace StickyPro
         public static Dictionary<string, object> EvaluateJob(CronJob job, bool ignoreSchedule)
         {
             return EvaluateJobCore(job, ignoreSchedule, false);
+        }
+
+        // Safe zero-side-effect preview: checks schedule, 0-token pre-check, and target tool/skill/prompt readiness
+        // without mutating jobs.json, alert_dedup, or running any external action.
+        public static Dictionary<string, object> DryRunJob(CronJob job)
+        {
+            if (job == null) throw new ArgumentNullException("job");
+            var warnings = new List<string>();
+            bool scheduleValid = true;
+            try { ValidateSchedule(job.schedule); }
+            catch (Exception ex) { scheduleValid = false; warnings.Add("Invalid schedule: " + ex.Message); }
+
+            DateTime nowUtc = DateTime.UtcNow;
+            bool dueNow = scheduleValid && job.enabled && IsJobDue(job, nowUtc);
+            if (!job.enabled) warnings.Add("Job is currently disabled.");
+            if (IsActive(job)) warnings.Add("A run is currently queued or running.");
+
+            string pcType = NormalizePrecheckType(job.precheck_type);
+            bool hasSignal = false;
+            string precheckHash = "", precheckDetail = "";
+            try { RunZeroTokenPrecheck(job, pcType, out hasSignal, out precheckHash, out precheckDetail, true); }
+            catch (Exception ex) { hasSignal = false; precheckDetail = "Pre-check error: " + ex.Message; warnings.Add(precheckDetail); }
+
+            string actionKind = "alert_only";
+            string actionTarget = "";
+            bool actionReady = true;
+            if (!string.IsNullOrWhiteSpace(job.tool))
+            {
+                actionKind = "dynamic_tool";
+                actionTarget = job.tool.Trim();
+                if (!AgentMemory.HasDynamicTool(actionTarget))
+                {
+                    actionReady = false;
+                    warnings.Add("Registered dynamic tool not found: " + actionTarget);
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(job.skill))
+            {
+                actionKind = "saved_skill";
+                actionTarget = job.skill.Trim();
+                try
+                {
+                    var sk = AgentMemory.SkillManage("read", actionTarget);
+                    if (sk == null || !sk.ContainsKey("content")) { actionReady = false; warnings.Add("Saved skill not found: " + actionTarget); }
+                }
+                catch (Exception ex) { actionReady = false; warnings.Add("Saved skill error: " + ex.Message); }
+            }
+            else if (!string.IsNullOrWhiteSpace(job.prompt))
+            {
+                actionKind = "assistant_prompt";
+                actionTarget = Cut(job.prompt.Trim(), 120);
+            }
+
+            if (!string.IsNullOrWhiteSpace(job.folder) && !Directory.Exists(job.folder.Trim()))
+                warnings.Add("Working folder does not exist: " + job.folder.Trim());
+
+            bool ready = scheduleValid && actionReady;
+            var lines = new List<string>
+            {
+                "DRY RUN (no side effects executed)",
+                "Job: " + job.name + " [" + job.id + "]",
+                "Schedule: " + job.schedule + (job.enabled ? " (enabled)" : " (disabled)") + (dueNow ? " · DUE NOW" : " · not due yet"),
+                "Pre-check (" + pcType + "): " + (hasSignal ? "WOULD TRIGGER" : "[SILENT]") + " — " + precheckDetail,
+                "Action (" + actionKind + "): " + (actionTarget.Length > 0 ? actionTarget : "notification only") + (actionReady ? " [OK]" : " [MISSING]")
+            };
+            if (warnings.Count > 0) lines.Add("Warnings: " + string.Join("; ", warnings));
+
+            return new Dictionary<string, object>
+            {
+                { "dry_run", true },
+                { "job_id", job.id },
+                { "name", job.name },
+                { "ready", ready },
+                { "schedule_valid", scheduleValid },
+                { "enabled", job.enabled },
+                { "due_now", dueNow },
+                { "precheck_type", pcType },
+                { "would_trigger", hasSignal },
+                { "precheck_detail", precheckDetail },
+                { "action_kind", actionKind },
+                { "action_target", actionTarget },
+                { "action_ready", actionReady },
+                { "warnings", warnings },
+                { "summary", string.Join("\r\n", lines) }
+            };
         }
 
         static Dictionary<string, object> EvaluateJobCore(CronJob job, bool ignoreSchedule, bool retry)

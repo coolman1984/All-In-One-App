@@ -28,7 +28,7 @@ namespace StickyPro
         readonly List<Toggle> toggles = new List<Toggle>();
         readonly ToolTip tip = new ToolTip();
         readonly Timer clock = new Timer { Interval = 1000 };
-        readonly Action update, redraw, storeUpdate;
+        readonly Action update, redraw, storeUpdate, projectUpdate;
         readonly Timer factsTimer = new Timer { Interval = 400 };
         DashboardFacts facts; DateTime factsAt;
         string layoutKey;
@@ -46,6 +46,7 @@ namespace StickyPro
             this.brandWidth = brandWidth;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Dock = DockStyle.Top; Height = Ui.S(Ui.Nexus ? 64 : 58); BackColor = Ui.Nexus ? Ui.Card : Ui.Sidebar; ForeColor = Ui.Nexus ? Ui.Text : Color.White;
+            Add("project", "\uE8F1", "Active project", "#64748B", "project");
             Add("cpu", "", "CPU", "#3B82F6", "system:procs");
             Add("ram", "", "RAM", "#8B5CF6", "system:procs");
             Add("c", "", "C:", "#14B8A6", "system:drives");
@@ -57,6 +58,13 @@ namespace StickyPro
             foreach (var k in new[] { "assistant", "overlay", "theme", "awake", "wifi" }) toggles.Add(new Toggle { Key = k });
             clock.Tick += delegate { if (DateTime.Now.Minute != lastMinute) { lastMinute = DateTime.Now.Minute; Invalidate(clockRect); } };
             update = () => { if (Live) RefreshValues(); };
+            projectUpdate = () =>
+            {
+                if (!IsHandleCreated || IsDisposed) return;
+                try { BeginInvoke(new Action(() => { if (!IsDisposed && Live) RefreshValues(); })); }
+                catch (InvalidOperationException) { }
+            };
+            ProjectStore.ProjectChanged += projectUpdate;
             // Store events can come in bursts (typing in a note, copying): recompute the data facts once, 400 ms after the last one.
             storeUpdate = () => { facts = null; if (Live) { factsTimer.Stop(); factsTimer.Start(); } };
             factsTimer.Tick += delegate { factsTimer.Stop(); if (Live) RefreshValues(); };
@@ -110,6 +118,12 @@ namespace StickyPro
             tasks.Visible = tasks.Alert;
             urgent.Visible = facts.Urgent > 0;
             rec.Visible = facts.Recording != "Ready";
+            var project = ProjectStore.Active;
+            var projectChip = C("project");
+            projectChip.Value = project == null ? "Projects" : Ui.OneLine(project.Name, 20);
+            projectChip.Tip = project == null ? "Open Project Hub" : project.Name + (string.IsNullOrEmpty(project.Folder) ? "" : "\n" + project.Folder);
+            foreach (var chip in chips)
+                if (Store.Settings.TopBarHiddenChips != null && Store.Settings.TopBarHiddenChips.Contains(chip.Key)) chip.Visible = false;
             // Re-layout only when a chip text or visibility changed (layout measures text for every chip).
             var sig = new System.Text.StringBuilder();
             foreach (var c in chips) sig.Append(c.Visible ? c.Value : "\u0001").Append('\u0002');
@@ -456,6 +470,7 @@ namespace StickyPro
                 ProcessSampler.Updated -= update; Store.ClipsChanged -= storeUpdate; Store.PromptsChanged -= storeUpdate; Store.NotesChanged -= storeUpdate;
                 Store.ActivityChanged -= storeUpdate; Store.TaggedChanged -= storeUpdate; Store.TasksChanged -= storeUpdate; Recorder.Finished -= storeUpdate;
                 factsTimer.Dispose();
+                ProjectStore.ProjectChanged -= projectUpdate;
                 Awake.Changed -= redraw; WiFi.Changed -= redraw; Overlay.Changed -= redraw;
                 clock.Dispose(); tip.Dispose(); if (logo != null) logo.Dispose();
             }

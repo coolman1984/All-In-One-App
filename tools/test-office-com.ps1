@@ -283,7 +283,8 @@ try {
     if ($null -ne [Type]::GetTypeFromProgID('Word.Application')) {
         $wordBefore = Get-Pids 'WINWORD'
         $docxPath = Join-Path $workDir 'live_test.docx'
-        $pdfPath = Join-Path $workDir 'live_test.pdf'
+        # Export the synthetic plain PDF to %TEMP% so corporate DRM directory policies on D:\WORK do not encrypt the non-DRM fixture.
+        $pdfPath = Join-Path ([IO.Path]::GetTempPath()) ('aio-office-com-' + [guid]::NewGuid().ToString('N') + '.pdf')
         $wdApp = [Activator]::CreateInstance([Type]::GetTypeFromProgID('Word.Application'))
         $ed = $null
         try {
@@ -385,5 +386,6 @@ try {
     Write-Host ('OFFICE COM OK: ' + ($ranChecks -join ', '))
 }
 finally {
+    try { if ($pdfPath -and [IO.File]::Exists($pdfPath)) { [IO.File]::Delete($pdfPath) } } catch {}
     try { if ([IO.Directory]::Exists($workDir)) { [IO.Directory]::Delete($workDir, $true) } } catch {}
 }

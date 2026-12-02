@@ -25,19 +25,29 @@ namespace StickyPro
     static class Projects
     {
         static List<Project> cache; static DateTime cacheTime;
+        static int generation;
         static readonly object gate = new object();
 
         public static List<Project> All()
         {
+            int scan;
             lock (gate)
             {
                 if (cache != null && (DateTime.Now - cacheTime).TotalSeconds < 120) return cache;
-                try { cache = Discover(); } catch (Exception ex) { App.Log("Projects: " + ex.Message); if (cache == null) cache = new List<Project>(); }
+                scan = generation;
+            }
+            List<Project> fresh;
+            try { fresh = Discover(); }
+            catch (Exception ex) { App.Log("Projects: " + ex.Message); lock (gate) return cache ?? new List<Project>(); }
+            lock (gate)
+            {
+                if (scan != generation) return cache ?? fresh;
+                cache = fresh;
                 cacheTime = DateTime.Now;
                 return cache;
             }
         }
-        public static void Invalidate() { lock (gate) cache = null; }
+        public static void Invalidate() { lock (gate) { cache = null; generation++; } }
 
         static readonly HashSet<string> Common = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "app", "apps", "src", "lib", "bin", "test", "tests", "docs", "doc", "data", "tools", "tool", "temp", "tmp", "work", "project", "projects",

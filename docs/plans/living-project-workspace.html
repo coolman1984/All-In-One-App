@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>خطة غرفة المشروع الموحدة والتخصيص الحي — All in One</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --canvas: #F5F7FC;
+  --paper: #FFFFFF;
+  --surface: #EDF2FC;
+  --surface-2: #E3ECFB;
+  --ink: #162033;
+  --muted: #516079;
+  --line: #CFD8EA;
+  --accent: #2F66F6;
+  --signal: #174BC8;
+  --ok: #13795B;
+  --ok-bg: #E6F6F0;
+  --del: #B42318;
+  --del-bg: #FEECEB;
+  --warn: #9A5B00;
+  --warn-bg: #FEF4E2;
+  --canvas: oklch(97.6% .008 265);
+  --paper: oklch(100% 0 0);
+  --surface: oklch(95.8% .018 262);
+  --surface-2: oklch(93% .028 262);
+  --ink: oklch(24% .045 258);
+  --muted: oklch(46% .045 260);
+  --line: oklch(86.5% .025 260);
+  --signal: oklch(46% .21 263);
+  --ease: cubic-bezier(.22, 1, .36, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0F1624;
+    --paper: #172033;
+    --surface: #1F2B44;
+    --surface-2: #273655;
+    --ink: #F2F6FF;
+    --muted: #B1C0DA;
+    --line: #364563;
+    --accent: #4C82FF;
+    --signal: #9BBAFF;
+    --ok: #5CE0B2;
+    --ok-bg: #12332B;
+    --del: #FF948A;
+    --del-bg: #3A1B1E;
+    --warn: #FFD07A;
+    --warn-bg: #382B14;
+    --canvas: oklch(19.5% .026 265);
+    --paper: oklch(24.5% .038 265);
+    --surface: oklch(30% .048 263);
+    --surface-2: oklch(34.5% .056 263);
+    --ink: oklch(96.5% .012 261);
+    --muted: oklch(80% .035 262);
+    --line: oklch(41% .048 260);
+    --signal: oklch(81% .12 263);
+  }
+}
+:root[data-theme="dark"] {
+  --canvas: #0F1624;
+  --paper: #172033;
+  --surface: #1F2B44;
+  --surface-2: #273655;
+  --ink: #F2F6FF;
+  --muted: #B1C0DA;
+  --line: #364563;
+  --accent: #4C82FF;
+  --signal: #9BBAFF;
+  --ok: #5CE0B2;
+  --ok-bg: #12332B;
+  --del: #FF948A;
+  --del-bg: #3A1B1E;
+  --warn: #FFD07A;
+  --warn-bg: #382B14;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 1.04rem/1.78 "Segoe UI", Tahoma, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main { max-width: 72rem; margin: auto; padding: clamp(1rem, 3.5vw, 2.75rem); }
+a { color: var(--signal); text-underline-offset: .22em; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Header */
+header {
+  border-block-end: 1px solid var(--line);
+  padding-block-end: 1.5rem;
+}
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.rev {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .2rem .8rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 2rem;
+  color: var(--muted);
+  font-size: .86rem;
+  font-weight: 600;
+}
+.rev-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.theme-btn {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  padding: .3rem .85rem;
+  border-radius: 2rem;
+  font: inherit;
+  font-size: .86rem;
+  transition: border-color .2s var(--ease), background .2s var(--ease);
+}
+.theme-btn:hover { border-color: var(--accent); background: var(--surface); }
+
+h1 {
+  font-size: clamp(1.95rem, 4.4vw, 3.25rem);
+  line-height: 1.2;
+  margin: .75rem 0 .55rem;
+  letter-spacing: -.025em;
+}
+h2 { font-size: 1.48rem; line-height: 1.3; margin: 0 0 .65rem; }
+h3 { font-size: 1.05rem; margin: 0 0 .2rem; }
+p { margin: .25rem 0 .65rem; }
+.story {
+  color: var(--muted);
+  max-width: 54rem;
+  font-size: 1.07rem;
+}
+
+/* 4 Summary Cards (asymmetrical studio bento) */
+.summary {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: .7rem;
+  margin-block: 1.4rem;
+}
+.summary article {
+  padding: .9rem 1.05rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: .65rem;
+  transition: transform .25s var(--ease), border-color .25s var(--ease);
+}
+.summary article:first-child { border-inline-start: 4px solid var(--accent); }
+.summary article:hover { transform: translateY(-2px); border-color: var(--accent); }
+.summary p { color: var(--muted); margin: 0; font-size: .96rem; }
+
+section {
+  scroll-margin-block: 1rem;
+  padding-block: 1.4rem;
+  border-block-start: 1px solid var(--line);
+}
+
+/* SVG Flow Diagram */
+figure.flow {
+  margin: .9rem 0 .4rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  padding: .65rem .8rem;
+}
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { fill: var(--ink); font-family: inherit; font-size: 18px; font-weight: 600; }
+svg .sub { fill: var(--muted); font-size: 13px; font-weight: 400; }
+svg rect.node {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 1.25;
+  transition: transform .28s var(--ease), stroke .28s var(--ease);
+}
+svg a:is(:hover, :focus-visible) rect.node {
+  stroke: var(--accent);
+  transform: translateY(-3px);
+}
+svg .arrows {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Interactive Live Simulator */
+.sim-shell {
+  margin-top: .85rem;
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  background: var(--paper);
+  overflow: hidden;
+}
+.sim-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: .75rem .95rem;
+  background: var(--surface);
+  border-block-end: 1px solid var(--line);
+}
+.sim-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+.sim-label {
+  font-size: .84rem;
+  color: var(--muted);
+  font-weight: 600;
+  margin-inline-end: .25rem;
+}
+.chip-btn {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  padding: .28rem .72rem;
+  border-radius: .45rem;
+  font: inherit;
+  font-size: .86rem;
+  transition: all .22s var(--ease);
+}
+.chip-btn:hover { border-color: var(--accent); }
+.chip-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.chip-btn.agent-cmd {
+  border-style: dashed;
+}
+
+.mock-window {
+  padding: .9rem;
+  display: grid;
+  gap: .75rem;
+}
+.mock-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .55rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--canvas);
+  font-size: .88rem;
+}
+.mock-proj-badge {
+  font-weight: 700;
+  color: var(--signal);
+}
+.mock-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--ok);
+  background: var(--ok-bg);
+  padding: .15rem .6rem;
+  border-radius: 2rem;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.mock-custom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.mini-pill {
+  padding: .16rem .55rem;
+  border-radius: .35rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.mini-pill.new-btn {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: currentColor;
+}
+
+.mock-grid {
+  display: grid;
+  gap: .7rem;
+  transition: all .32s var(--ease);
+}
+.mock-grid.mode-code { grid-template-columns: 1.35fr 1fr .9fr; }
+.mock-grid.mode-report { grid-template-columns: 1.15fr 1.15fr .85fr; }
+.mock-grid.mode-focus { grid-template-columns: 1.5fr 1fr; }
+
+.pane {
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  padding: .75rem .85rem;
+  background: var(--canvas);
+  transition: transform .28s var(--ease), opacity .25s var(--ease);
+}
+.pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .45rem;
+  border-block-end: 1px solid var(--line);
+  padding-block-end: .45rem;
+  margin-block-end: .55rem;
+  font-size: .9rem;
+  font-weight: 700;
+}
+.pane-tag {
+  font-size: .76rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.diff-line {
+  font-family: Consolas, monospace;
+  font-size: .82rem;
+  padding: .18rem .45rem;
+  border-radius: .3rem;
+  margin-block: .22rem;
+  direction: ltr;
+  text-align: left;
+}
+.diff-add { background: var(--ok-bg); color: var(--ok); }
+.diff-del { background: var(--del-bg); color: var(--del); }
+.pane-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: .9rem;
+}
+.pane-list li {
+  padding: .26rem 0;
+  border-block-end: 1px dashed var(--line);
+}
+.pane-list li:last-child { border-block-end: 0; }
+.agent-note {
+  margin-top: .2rem;
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .88rem;
+}
+
+/* Lists, tables & details */
+ol, ul { margin: .45rem 0; padding-inline-start: 1.35rem; }
+li + li { margin-block-start: .38rem; }
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+  margin-top: .65rem;
+}
+.card {
+  padding: .85rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: .6rem;
+}
+.card h3 { color: var(--signal); }
+.card p { margin: .2rem 0 0; color: var(--muted); font-size: .95rem; }
+
+.phases {
+  display: grid;
+  gap: .55rem;
+  margin-top: .65rem;
+}
+.phase-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: .75rem;
+  padding: .75rem .95rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: .6rem;
+}
+.phase-num {
+  background: var(--surface-2);
+  color: var(--signal);
+  font-weight: 700;
+  font-size: .84rem;
+  padding: .15rem .6rem;
+  border-radius: 2rem;
+  white-space: nowrap;
+}
+.phase-proof {
+  font-size: .83rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+details {
+  border-block-end: 1px solid var(--line);
+  padding: .55rem 0;
+}
+summary {
+  cursor: pointer;
+  color: var(--signal);
+  font-weight: 600;
+}
+small.ref {
+  display: block;
+  margin-top: .55rem;
+  color: var(--muted);
+  font-size: .83rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 52rem) {
+  .summary, .two-col, .mock-grid.mode-code, .mock-grid.mode-report, .mock-grid.mode-focus {
+    grid-template-columns: 1fr;
+  }
+  .phase-row { grid-template-columns: 1fr; gap: .3rem; }
+  .phase-proof { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="topbar">
+    <span class="rev"><span class="rev-dot"></span>خطة مساحة العمل الحية · النسخة ١ (<bdi>Rev 1</bdi>)</span>
+    <button type="button" class="theme-btn" id="themeToggle">تبديل الوضع الفاتح / الداكن</button>
+  </div>
+  <h1>التطبيق بيتك الوحيد طول اليوم — بدون أي برنامج خارجي</h1>
+  <p class="story">
+    النهارده عشان تخلص مشروع واحد أو تقرير مصنع، بتفتح محرر كود خارجي عشان تشوف تعديلات الملفات، وتفتح تطبيق وكيل ذكي لوحده عشان تكلمه، وترجع لـ <bdi>All in One</bdi> تقلّب بين ٦ صفحات مختلفة عشان تجيب المهام والملاحظات والإيميل والمجلدات. الهدف هنا بسيط وحاسم: <strong>تختار اسم المشروع، الشاشة كلها تتجمع عشانه في لحظة، تراجع وتعدل كودك وملفاتك جوه التطبيق، وتأمر الوكيل يعيد تشكيل الشاشات والزراير على مقاس شغلك أنت.</strong>
+  </p>
+</header>
+
+<div class="summary" aria-label="ملخص الخطة">
+  <article>
+    <h3>السلوك التلقائي: غرفة واحدة لكل مشروع</h3>
+    <p>تختار المشروع من الشريط العلوي، فتتجمع محادثاته، ملفاته وفروق التعديلات، مهامه، ملاحظاته، وتقاريره مع بعض فوراً، ويتحفظ مكان وقفتك تلقائياً.</p>
+  </article>
+  <article>
+    <h3>الوعد الأساسي: استغناء كامل + تشكيل بالأمر</h3>
+    <p>مراجعة وتعديل الملفات والفروق جوّه التطبيق، مع قدرة الوكيل إنه يغيّر تقسيمة الشاشة أو يضيفلك زراير وشاشات مخصصة بمجرد ما تطلب منه بالعربي.</p>
+  </article>
+  <article>
+    <h3>تاريخك وتخصيصاتك محفوظين دايماً</h3>
+    <p>أي تغيير يعمله الوكيل في شكل الشاشة بيتحفظ بنسخة قبل التعديل وتقدر ترجع عنه بضغطة واحدة (<bdi>تراجع فوري</bdi>)، مع مزامنة مستمرة لكل شغلك.</p>
+  </article>
+  <article>
+    <h3>الحد الصارم اللي ملتزمين بيه</h3>
+    <p>ملف <bdi>EXE</bdi> واحد خفيف وسريع بدون تثبيت أي برامج إضافية، وتبديل المشروع يتم في أقل من جزء من الثانية من غير أي تهنيج.</p>
+  </article>
+</div>
+
+<section id="preview">
+  <h2>جرّب بنفسك دلوقتي: إزاي الشاشة بتتشكل حسب المشروع وأمرك</h2>
+  <p>اضغط على اسم أي مشروع أو جرّب أوامر التشكيل عشان تشوف إزاي التطبيق بيتحول قدامك من غير ما تخرج منه:</p>
+
+  <div class="sim-shell" aria-label="معاينة تفاعلية لغرفة المشروع">
+    <div class="sim-controls">
+      <div class="sim-group" role="group" aria-label="اختيار المشروع">
+        <span class="sim-label">المشروع النشط:</span>
+        <button type="button" class="chip-btn active" data-proj="code">مشروع All in One</button>
+        <button type="button" class="chip-btn" data-proj="factory">تقرير مصنع GMES</button>
+        <button type="button" class="chip-btn" data-proj="strategy">خطة AX 2027</button>
+      </div>
+      <div class="sim-group" role="group" aria-label="أوامر إعادة التشكيل للوكيل">
+        <span class="sim-label">أمر للوكيل:</span>
+        <button type="button" class="chip-btn agent-cmd" data-cmd="layout-code">«رتبها وضع برمجة»</button>
+        <button type="button" class="chip-btn agent-cmd" data-cmd="layout-focus">«وضع تركيز هادي»</button>
+        <button type="button" class="chip-btn agent-cmd" data-cmd="add-btn">«زود زرار مخصص فوق»</button>
+        <button type="button" class="chip-btn" data-cmd="undo">تراجع ↶</button>
+      </div>
+    </div>
+
+    <div class="mock-window">
+      <div class="mock-topbar">
+        <div>
+          <span>المشروع: </span>
+          <span class="mock-proj-badge" id="simProjTitle">مشروع All in One (برمجة وتطوير)</span>
+        </div>
+        <div class="mock-custom-actions" id="simButtons">
+          <span class="mini-pill">تشغيل الاختبارات</span>
+          <span class="mini-pill">مراجعة التعديلات</span>
+        </div>
+        <span class="mock-sync" id="simSync">● متزامن لحظياً · الملفات والمهام والوكلاء</span>
+      </div>
+
+      <div class="mock-grid mode-code" id="simGrid">
+        <div class="pane" id="panePrimary">
+          <div class="pane-head">
+            <span id="p1Title">محرر الملفات ومراجعة التعديلات (بديل VS Code)</span>
+            <span class="pane-tag" id="p1Tag">٣ ملفات متعدلة · موافقة بضغطة</span>
+          </div>
+          <div id="p1Body">
+            <div class="diff-line diff-del">- old: فتح كل أداة في شاشة منفصلة</div>
+            <div class="diff-line diff-add">+ new: تجميع ملفات ومحادثات ومهام المشروع في شاشة واحدة</div>
+            <div class="diff-line diff-add">+ new: إتاحة التعديل المباشر والموافقة على الفروق بدون محرر خارجي</div>
+          </div>
+        </div>
+
+        <div class="pane" id="paneSecondary">
+          <div class="pane-head">
+            <span id="p2Title">فريق الوكلاء على المشروع ده</span>
+            <span class="pane-tag" id="p2Tag">قائد + ٢ منفذين شغالين مع بعض</span>
+          </div>
+          <ul class="pane-list" id="p2Body">
+            <li><strong>الوكيل المخطط:</strong> جهّز تقسيمة الملفات ومستني موافقتك.</li>
+            <li><strong>وكيل التنفيذ:</strong> عدّل شاشة المشروع وشغّل الفحص التلقائي.</li>
+            <li><strong>التيرمينال المدمج:</strong> شغال تلقائياً جوه فولدر المشروع.</li>
+          </ul>
+        </div>
+
+        <div class="pane" id="paneTertiary">
+          <div class="pane-head">
+            <span id="p3Title">مهام وملاحظات وإيميلات المشروع</span>
+            <span class="pane-tag" id="p3Tag">متربطة تلقائياً</span>
+          </div>
+          <ul class="pane-list" id="p3Body">
+            <li>☑ توحيد شاشة المشروع بدون برامج خارجية</li>
+            <li>☐ تجربة التخصيص الحر وحفظ القوالب</li>
+            <li>ملاحظة مثبتة: قواعد التصميم البسيط والرد بالمصري</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="agent-note" id="simStatus">
+        الحالة الحالية: <strong>وضع غرفة المشروع الكاملة</strong> — كل ملفاتك ومحادثاتك ومهامك في شاشة واحدة من غير ما تفتح أي برنامج خارجي.
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="workflow">
+  <h2>خط سير الشغل الجديد خطوة بخطوة</h2>
+  <figure class="flow" aria-label="خريطة عمل النظام الجديد">
+    <svg viewBox="0 0 860 116" aria-label="تختار المشروع، تتجمع كل أدواته، تعدل أو تأمر الوكيل بتشكيل الشاشة، ويتزامن كل شيء تلقائياً">
+      <path class="arrows" d="M652 58h-26m8-6-8 6 8 6M442 58h-26m8-6-8 6 8 6M232 58h-26m8-6-8 6 8 6"/>
+      <a href="#what-you-see">
+        <rect class="node" x="662" y="20" width="182" height="76" rx="10"/>
+        <text x="753" y="52" text-anchor="middle">١. تختار المشروع</text>
+        <text class="sub" x="753" y="76" text-anchor="middle">أو يتعرف عليه تلقائياً</text>
+      </a>
+      <a href="#architecture">
+        <rect class="node" x="452" y="20" width="182" height="76" rx="10"/>
+        <text x="543" y="52" text-anchor="middle">٢. تشتغل وتراجع</text>
+        <text class="sub" x="543" y="76" text-anchor="middle">ملفات + فروق + وكلاء + تقارير</text>
+      </a>
+      <a href="#customization">
+        <rect class="node" x="242" y="20" width="182" height="76" rx="10"/>
+        <text x="333" y="52" text-anchor="middle">٣. تشكّل على مزاجك</text>
+        <text class="sub" x="333" y="76" text-anchor="middle">بالسحب أو بأمر للوكيل</text>
+      </a>
+      <a href="#sync">
+        <rect class="node" x="32" y="20" width="182" height="76" rx="10"/>
+        <text x="123" y="52" text-anchor="middle">٤. مزامنة مستمرة</text>
+        <text class="sub" x="123" y="76" text-anchor="middle">ربط حي + حفظ آمن + فريق</text>
+      </a>
+    </svg>
+  </figure>
+
+  <ol>
+    <li><strong>اختيار المشروع بضغطة واحدة (أو Ctrl+K):</strong> سواء مشروع كود، تقرير مصنع دوري، أو خطة إدارية، أول ما تختاره التطبيق يفلتر ويربط كل حاجة تخصه في شاشة واحدة هادية، ويفتكر تقسيمتك المفضلة للمشروع ده بالذات.</li>
+    <li><strong>شغل كامل على الملفات والكود جوّه التطبيق:</strong> شجرة ملفات المشروع جنبك، تفتح أي ملف تقراه أو تعدله، وتشوف التغييرات اللي عملها أي وكيل متلونة بوضوح (سطر مضاف / سطر محذوف) عشان توافق عليها أو تعدلها فوراً بدون فتح VS Code أو Claude PC أو Codex PC.</li>
+    <li><strong>تطلب من الوكيل يغيّر شكل التطبيق نفسه:</strong> تقوله بجملة عادية: <em>«اعملي شاشة للمشروع ده فيها الملفات على اليمين والشات في النص والمهام تحت، وحطلي فوق زرار يبعت التقرير»</em> — فينفذها قدام عينك فوراً ويحفظها كوضع خاص بيك.</li>
+    <li><strong>تخصيص كامل لكل تفصيلة بإيدك أو بالقوالب:</strong> تتحكم في أماكن اللوحات وأحجامها بالسحب، تختار الألوان والخطوط وشكل الكروت، وتعمل زراير وأوامر سريعة خاصة بكل مشروع لوحده.</li>
+    <li><strong>مزامنة حية في الخلفية:</strong> أي ملف يتعدل في المجلد، أو مهمة تخلص، أو إيميل جديد يخص المشروع يوصل، أو زميل في الفريق يبعت تحديث — كله يتحدث قدامك تلقائياً ومن غير ما تدوس «تحديث».</li>
+  </ol>
+</section>
+
+<section id="architecture">
+  <h2>إيه اللي هيتبني جوه التطبيق عشان ده يشتغل بسلاسة</h2>
+  <div class="two-col">
+    <div class="card">
+      <h3>١. صفحة «غرفة المشروع» وشريط المشاريع العلوي</h3>
+      <p>نحوّل سجل المشاريع الصامت لغرفة عمل حقيقية تجمع (الملفات، المحادثات، المهام، الملاحظات، المستندات، الإيميلات، والتيرمينال) مربوطين بنفس المشروع مع حفظ حالة كل مشروع لوحده.</p>
+    </div>
+    <div class="card">
+      <h3>٢. لوحة الملفات ومراجعة الفروق المدمجة</h3>
+      <p>عارض ومحرر ملفات سريع جوّه التطبيق بيعرض شجرة المشروع، البحث جوه الملفات، ومقارنة التعديلات قبل وبعد مع زراير (قبول التعديل / التراجع / حفظ) عشان متحتاجش أي محرر خارجي.</p>
+    </div>
+    <div class="card" id="customization">
+      <h3>٣. محرك التشكيل الحي ونظام التخصيص الشامل</h3>
+      <p>بناء نظام تخطيط مرن يخلّي الوكيل (أو أنت بالسحب والإفلات) يرتب اللوحات، ينشئ صفحات مخصصة، يضيف زراير سريعة في الشريط، ويخصص الألوان والخطوط والقوائم لكل مشروع أو وضع شغل.</p>
+    </div>
+    <div class="card" id="sync">
+      <h3>٤. حلقة المزامنة اللحظية والمشتركة</h3>
+      <p>ربط حي بين مراقب ملفات المشروع، قاعدة البيانات الداخلية، المهام، وحافظة الفريق المشتركة بحيث الإعدادات والقوالب وحالة المشروع يفضلوا متحدثين ومحفوظين تلقائياً بين جلساتك وأجهزتك.</p>
+    </div>
+  </div>
+  <small class="ref"><bdi>src/Projects.cs:17-99 · src/MainForm.cs:170-220,448-485 · src/TopBar.cs:12 · src/Agents.cs:1950-2144 · src/Assistant.cs:40-180 · src/Explorer.cs:1-140 · src/SidebarDialog.cs:1-120 · src/Data.cs:131-215 · src/TeamNet.cs:1-120 · src/ApiTools.Companion.cs:1-160</bdi></small>
+</section>
+
+<section id="traps">
+  <h2>أخطاء سهلة هنتجنبها من أول لحظة</h2>
+  <ul>
+    <li><strong>الوكيل يغيّر شكل الشاشة فيبوظ ترتيبك اللي متعود عليه:</strong> أي تعديل يعمله الوكيل في شكل التطبيق بياخد لقطة فورية من ترتيبك القديم الأول، وبيظهرلك زرار واضح <strong>«تراجع للشكل السابق»</strong> يرجّع كل حاجة في ثانية.</li>
+    <li><strong>تبديل المشروع يمسح تعديل مكتبتش حفظ ليه:</strong> أي ملف مفتوح أو مسودة محادثة بتتحفظ تلقائياً في مسودة المشروع قبل التبديل، ومستحيل يضيع حرف واحد.</li>
+    <li><strong>التطبيق يتقل لما نجمع أدوات كتير في شاشة واحدة:</strong> الأجزاء اللي مش ظاهرة قدامك مبتشتغلش في الخلفية غير وقت الحاجة، وفحص الملفات بيتم في الخلفية بدون ما يلمس سرعة استجابة الماوس أو الكيبورد.</li>
+    <li><strong>تشتيت العين بزراير كتير:</strong> الوضع الافتراضي هادي ونضيف جداً (٣ أجزاء واضحة بس)، وأي أدوات إضافية بتظهر لما تطلبها أنت أو يضيفهالك الوكيل لهدف محدد.</li>
+  </ul>
+</section>
+
+<section id="contracts">
+  <h2>الأرقام والقواعد اللي بنلتزم بيها (وإيه اللي بره النطاق)</h2>
+  <div class="two-col">
+    <div class="card">
+      <h3>التزامات الأداء والأمان</h3>
+      <p>تبديل المشروع يتم في أقل من ٨٠ مللي ثانية · ملف <bdi>AllInOne.exe</bdi> واحد يشتغل فوراً بدون تثبيت أي إضافات · الاحتفاظ بآخر ٢٠ خطوة تراجع لتغييرات الشكل والتخصيص · صفر فقدان لأي مسودة أو تعديل ملف.</p>
+    </div>
+    <div class="card">
+      <h3>بره النطاق (عشان نحافظ على الخفة والسرعة)</h3>
+      <p>مش هندمج متصفح أو محرر خارجي تقيل يستهلك جيجات من الرامات، ومش هنفرض شاشات إعدادات معقدة — كل قوة التخصيص هتشتغل بخفة الويندوز الأصلية وبكلامك المباشر مع الوكيل.</p>
+    </div>
+  </div>
+</section>
+
+<section id="what-you-see">
+  <h2>إيه الجديد اللي هتشوفه بعينك أول ما تفتح التطبيق</h2>
+  <ul>
+    <li><strong>مفتاح المشروع في الشريط العلوي:</strong> قايمة سريعة فوق تختار منها أي مشروع (أو تضيف مشروع جديد في ثانية)، وجنبها نقطة خضراء صغيرة بتطمنك إن كل حاجة متزامنة ومحفوظة.</li>
+    <li><strong>شاشة «المشروع» الموحدة في القائمة الجانبية:</strong> تفتحلك لوحة مقسمة بذكاء فيها ملفات المشروع وفروق التعديلات، محادثة الوكلاء، ومهام وملاحظات وتقارير نفس المشروع في مكان واحد.</li>
+    <li><strong>وضع «تخصيص الشاشة» + أوامر التشكيل للوكيل:</strong> زرار صغير يخليك تسحب اللوحات وتكبرها وتصغرها وتضيف زراير مخصصة، أو تكتب للوكيل الجانبي <em>«شكّل الشاشة دي كذا»</em> فينفذها قدامك.</li>
+    <li><strong>مركز المزامنة والقوالب في الإعدادات:</strong> مكان واضح تحفظ فيه تشكيلاتك المفضلة وتزامن إعداداتك ومشاريعك مع مجلد الفريق أو نسختك الاحتياطية بضغطة.</li>
+  </ul>
+</section>
+
+<section id="phases">
+  <h2>مراحل التنفيذ والاختبار بالترتيب (نبني مرحلة ونتأكد منها ١٠٠٪ قبل اللي بعدها)</h2>
+  <div class="phases">
+    <div class="phase-row">
+      <span class="phase-num">المرحلة ١</span>
+      <div><strong>غرفة المشروع الموحدة وشريط تبديل المشاريع.</strong> ربط المهام والملاحظات والمحادثات والمستندات والإيميلات والتيرمينال بكل مشروع، وحفظ حالة كل مشروع لوحده.</div>
+      <span class="phase-proof">اختبار التبديل الفوري وحفظ الحالة</span>
+    </div>
+    <div class="phase-row">
+      <span class="phase-num">المرحلة ٢</span>
+      <div><strong>لوحة الملفات والكود ومراجعة التعديلات المدمجة.</strong> شجرة ملفات سريعة، بحث فوري جوه ملفات المشروع، عرض فروق التعديلات بالألوان، وتعديل وحفظ مباشر يغنيك عن أي برنامج تاني.</div>
+      <span class="phase-proof">اختبار قراءة وتعديل ومراجعة الفروق</span>
+    </div>
+    <div class="phase-row">
+      <span class="phase-num">المرحلة ٣</span>
+      <div><strong>وكيل يعيد تشكيل التطبيق + زراير وشاشات مخصصة.</strong> تمكين الوكيل من تغيير تقسيمة اللوحات وإنشاء زراير وصفحات مخصصة بأوامرك بالعربي، مع سجل تراجع فوري بضغطة.</div>
+      <span class="phase-proof">اختبار التشكيل الحي والتراجع الفوري</span>
+    </div>
+    <div class="phase-row">
+      <span class="phase-num">المرحلة ٤</span>
+      <div><strong>استوديو التخصيص الكامل بالسحب والقوالب.</strong> تحكم كامل في تقسيمات الشاشة، القوالب الجاهزة لكل نوع شغل، الألوان والخطوط وشريط الاختصارات لكل مشروع.</div>
+      <span class="phase-proof">فحص بصري كامل على الفاتح والداكن</span>
+    </div>
+    <div class="phase-row">
+      <span class="phase-num">المرحلة ٥</span>
+      <div><strong>المزامنة الحية الشاملة وبناء النسخة النهائية.</strong> مزامنة لحظية بين الملفات والمهام والوكلاء ومجلد الفريق، تشغيل كل اختبارات الويندوز، وتثبيت <bdi>AllInOne.exe</bdi> النهائي.</div>
+      <span class="phase-proof">نجاح كل الاختبارات + تثبيت النسخة</span>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var themeBtn = document.getElementById('themeToggle');
+  themeBtn.addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+  });
+
+  var projects = {
+    code: {
+      title: 'مشروع All in One (برمجة وتطوير)',
+      grid: 'mode-code',
+      buttons: ['تشغيل الاختبارات', 'مراجعة التعديلات'],
+      p1Title: 'محرر الملفات ومراجعة التعديلات (بديل VS Code)',
+      p1Tag: '٣ ملفات متعدلة · موافقة بضغطة',
+      p1Html: '<div class="diff-line diff-del">- old: فتح كل أداة في شاشة منفصلة</div>' +
+              '<div class="diff-line diff-add">+ new: تجميع ملفات ومحادثات ومهام المشروع في شاشة واحدة</div>' +
+              '<div class="diff-line diff-add">+ new: إتاحة التعديل المباشر والموافقة على الفروق بدون محرر خارجي</div>',
+      p2Title: 'فريق الوكلاء على المشروع ده',
+      p2Tag: 'قائد + ٢ منفذين شغالين مع بعض',
+      p2Items: [
+        '<strong>الوكيل المخطط:</strong> جهّز تقسيمة الملفات ومستني موافقتك.',
+        '<strong>وكيل التنفيذ:</strong> عدّل شاشة المشروع وشغّل الفحص التلقائي.',
+        '<strong>التيرمينال المدمج:</strong> شغال تلقائياً جوه فولدر المشروع.'
+      ],
+      p3Title: 'مهام وملاحظات المشروع',
+      p3Tag: 'متربطة تلقائياً',
+      p3Items: [
+        '☑ توحيد شاشة المشروع بدون برامج خارجية',
+        '☐ تجربة التخصيص الحر وحفظ القوالب',
+        'ملاحظة مثبتة: قواعد التصميم البسيط والرد بالمصري'
+      ],
+      status: 'الحالة الحالية: <strong>وضع البرمجة الكامل</strong> — كودك، فروق التعديلات، والوكلاء والتيرمينال في شاشة واحدة.'
+    },
+    factory: {
+      title: 'تقرير مصنع GMES (متابعة يومية وإيميلات)',
+      grid: 'mode-report',
+      buttons: ['مقارنة تقرير امبارح والنهارده', 'تجهيز إيميل التقرير'],
+      p1Title: 'ملفات الإكسيل ومقارنة الأرقام الحية',
+      p1Tag: 'تقرير الإنتاج · تحديث تلقائي',
+      p1Html: '<ul class="pane-list">' +
+              '<li><strong>خط الإنتاج ١:</strong> زيادة +٨٪ عن تقرير امبارح (أخضر)</li>' +
+              '<li><strong>سيرفر البيانات:</strong> تنبيه تأخير محتاج متابعة النهارده</li>' +
+              '<li><strong>ملف العرض:</strong> شريحة الملخص جاهزة للتصدير بضغطة</li></ul>',
+      p2Title: 'المساعد الذكي للتقارير والإيميل',
+      p2Tag: 'متوصل بملفاتك المحمية وإيميلاتك',
+      p2Items: [
+        'قرأ أحدث تقرير إكسيل واستخرج أهم ٣ تغييرات.',
+        'جهّز مسودة إيميل المتابعة بنفس أسلوبك المعتاد.',
+        'مستني تدوس «إرسال» بعد المراجعة.'
+      ],
+      p3Title: 'مهام وإيميلات المصنع النهارده',
+      p3Tag: '٢ مهام عاجلة',
+      p3Items: [
+        '☐ تسجيل واجهة GMES على السيرفر',
+        '☐ إرسال تقرير المتابعة اليومي',
+        'آخر إيميل وارد: طلب تحديث أرقام الأسبوع'
+      ],
+      status: 'الحالة الحالية: <strong>وضع تقارير المصنع</strong> — الشاشة اتشكلت تلقائياً لعرض الأرقام والمهام ومسودة الإيميل جنب بعض.'
+    },
+    strategy: {
+      title: 'خطة AX 2027 (استراتيجية واجتماعات)',
+      grid: 'mode-report',
+      buttons: ['ملخص الاجتماع', 'توليد عرض تقديمي'],
+      p1Title: 'مستند الخطة وشرائح العرض',
+      p1Tag: 'عرض تقديمي + ملاحظات استراتيجية',
+      p1Html: '<ul class="pane-list">' +
+              '<li><strong>الشريحة ١:</strong> الرؤية العامة وأهداف ٢٠٢٧</li>' +
+              '<li><strong>الشريحة ٢:</strong> خطة التحول وتوفير وقت الفريق</li>' +
+              '<li><strong>الشريحة ٣:</strong> الجدول الزمني ومؤشرات النجاح</li></ul>',
+      p2Title: 'مجلس الوكلاء (مراجعة وتحسين الخطة)',
+      p2Tag: 'وضع نقاش ومراجعة',
+      p2Items: [
+        '<strong>وكيل الصياغة:</strong> لخّص النقط الطويلة في جمل واضحة.',
+        '<strong>وكيل البيانات:</strong> ربط أرقام التوفير الفعلية بالشرائح.',
+        '<strong>لوحة العرض الحية:</strong> رسمت مخطط المراحل تلقائياً.'
+      ],
+      p3Title: 'قرارات الاجتماع والمتابعة',
+      p3Tag: 'محدثة النهارده',
+      p3Items: [
+        '☑ مراجعة مسودة عرض AX Strategy',
+        '☐ إرسال النسخة النهائية بعد الاجتماع',
+        'ملاحظة: التركيز على النتائج العملية وتوفير الوقت'
+      ],
+      status: 'الحالة الحالية: <strong>وضع التخطيط والاجتماعات</strong> — المستندات والشرائح وقرارات الاجتماع والمجلس الذكي قدامك في شاشة واحدة.'
+    }
+  };
+
+  var currentProj = 'code';
+  var historyStack = [];
+  var gridEl = document.getElementById('simGrid');
+  var titleEl = document.getElementById('simProjTitle');
+  var btnsEl = document.getElementById('simButtons');
+  var p1Title = document.getElementById('p1Title');
+  var p1Tag = document.getElementById('p1Tag');
+  var p1Body = document.getElementById('p1Body');
+  var p2Title = document.getElementById('p2Title');
+  var p2Tag = document.getElementById('p2Tag');
+  var p2Body = document.getElementById('p2Body');
+  var p3El = document.getElementById('paneTertiary');
+  var p3Title = document.getElementById('p3Title');
+  var p3Tag = document.getElementById('p3Tag');
+  var p3Body = document.getElementById('p3Body');
+  var statusEl = document.getElementById('simStatus');
+
+  function snapshot() {
+    historyStack.push({
+      gridClass: gridEl.className,
+      p3Display: p3El.style.display,
+      btnsHtml: btnsEl.innerHTML,
+      statusHtml: statusEl.innerHTML
+    });
+    if (historyStack.length > 20) historyStack.shift();
+  }
+
+  function renderProject(key) {
+    currentProj = key;
+    var p = projects[key];
+    titleEl.textContent = p.title;
+    gridEl.className = 'mock-grid ' + p.grid;
+    p3El.style.display = '';
+    btnsEl.innerHTML = p.buttons.map(function (b) {
+      return '<span class="mini-pill">' + b + '</span>';
+    }).join('');
+    p1Title.textContent = p.p1Title;
+    p1Tag.textContent = p.p1Tag;
+    p1Body.innerHTML = p.p1Html;
+    p2Title.textContent = p.p2Title;
+    p2Tag.textContent = p.p2Tag;
+    p2Body.innerHTML = p.p2Items.map(function (x) { return '<li>' + x + '</li>'; }).join('');
+    p3Title.textContent = p.p3Title;
+    p3Tag.textContent = p.p3Tag;
+    p3Body.innerHTML = p.p3Items.map(function (x) { return '<li>' + x + '</li>'; }).join('');
+    statusEl.innerHTML = p.status;
+  }
+
+  var projBtns = document.querySelectorAll('[data-proj]');
+  for (var i = 0; i < projBtns.length; i++) {
+    projBtns[i].addEventListener('click', function () {
+      for (var j = 0; j < projBtns.length; j++) projBtns[j].classList.remove('active');
+      this.classList.add('active');
+      historyStack = [];
+      renderProject(this.getAttribute('data-proj'));
+    });
+  }
+
+  var cmdBtns = document.querySelectorAll('[data-cmd]');
+  for (var k = 0; k < cmdBtns.length; k++) {
+    cmdBtns[k].addEventListener('click', function () {
+      var cmd = this.getAttribute('data-cmd');
+      if (cmd === 'undo') {
+        if (!historyStack.length) {
+          statusEl.innerHTML = 'أنت بالفعل على الشكل الأساسي للمشروع.';
+          return;
+        }
+        var prev = historyStack.pop();
+        gridEl.className = prev.gridClass;
+        p3El.style.display = prev.p3Display;
+        btnsEl.innerHTML = prev.btnsHtml;
+        statusEl.innerHTML = 'تم التراجع فوراً للشكل السابق بضغطة واحدة.';
+        return;
+      }
+      snapshot();
+      if (cmd === 'layout-code') {
+        gridEl.className = 'mock-grid mode-code';
+        p3El.style.display = '';
+        statusEl.innerHTML = 'الوكيل نفّذ أمرك: <strong>رتّب الشاشة لـ ٣ أعمدة (ملفات وفروق + وكلاء + مهام)</strong> وحفظ التشكيلة للمشروع.';
+      } else if (cmd === 'layout-focus') {
+        gridEl.className = 'mock-grid mode-focus';
+        p3El.style.display = 'none';
+        statusEl.innerHTML = 'الوكيل نفّذ أمرك: <strong>فعّل وضع التركيز الهادي</strong> وخفى اللوحات الجانبية مؤقتاً (تقدر ترجع بضغطة تراجع).';
+      } else if (cmd === 'add-btn') {
+        var span = document.createElement('span');
+        span.className = 'mini-pill new-btn';
+        span.textContent = '★ إرسال الملخص اليومي بضغطة';
+        btnsEl.appendChild(span);
+        statusEl.innerHTML = 'الوكيل نفّذ أمرك: <strong>أضاف زرار مخصص جديد في شريط المشروع</strong> مربوط بأداة جاهزة.';
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

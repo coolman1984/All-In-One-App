@@ -22,15 +22,17 @@ $refs += '/resource:' + (Join-Path (Split-Path $wv) 'markdown\marked.umd.js') + 
 . (Join-Path $here 'tools\bundle-ffmpeg.ps1')
 $res = "/resource:$(Get-BundledFfmpeg $here),tools.ffmpeg.exe.gz"
 
-# Ask a running copy (new or old name) to save and exit so the exe can be replaced.
+# Ask a running copy (new or old name, including elevated copies where .Path is null) to save and exit so the exe can be replaced.
 if (-not $Out) { foreach ($name in 'AllInOne', 'StickyNotesPro') {
     $path = if ($name -eq 'AllInOne') { $exe } else { $old }
-    $running = Get-Process $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $path }
-    if ($running) {
-        Start-Process $path -ArgumentList '--exit' -Wait
-        $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
-        if (Get-Process $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $path }) {
-            throw 'The running app could not exit. Save your work and close it before rebuilding.'
+    $running = @(Get-Process $name -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -eq $path })
+    if ($running.Count -gt 0) {
+        try { $ev = [Threading.EventWaitHandle]::OpenExisting('StickyNotesPro_Exit_v1'); [void]$ev.Set(); $ev.Dispose() } catch {}
+        if (Test-Path $path) { try { Start-Process $path -ArgumentList '--exit' -Wait -WindowStyle Hidden } catch {} }
+        $running | Wait-Process -Timeout 12 -ErrorAction SilentlyContinue
+        if (Test-Path $path) {
+            try { $fs = [IO.File]::Open($path, 'Open', 'ReadWrite', 'None'); $fs.Close() }
+            catch { throw 'The running app could not exit. Save your work and close it before rebuilding.' }
         }
     }
 } }
