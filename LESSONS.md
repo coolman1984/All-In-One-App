@@ -26,6 +26,7 @@ Format: what happened -> cause (proven) -> rule.
 - **`build.ps1` and `Install.Run()` missed running elevated `AllInOne.exe` instances because `Get-Process.Path` / `Process.MainModule` is `$null` or throws `Win32Exception` (`AccessDenied`).** -> Signal the named `StickyNotesPro_Exit_v1` event whenever any `AllInOne` process is running (including `.Path -eq $null`) and verify the target EXE is unlocked before overwriting. Also use `DataFiles.CopyBackupTree` in `Install.CopyDataIfNew()` so active `vault.db` WAL data is snapshotted safely.
 ## Whole-app visual checks
 
+- A project theme changes the active palette and editor font while preserving global preferences. Verify the change with two projects and check the exact global fallback after switching to a project without an override.
 - The compact-layout repair fixed clipped controls while leaving repeated pills and equal-weight actions on screen. Compare screenshots against the prior revision and inspect shared controls. Put live work first and reserve accent colors for actionable state.
 
 - A zero-error sweep missed crowded Agents controls, a clipped Home alert and the Team page. The fixture checks control geometry against its own route list, so it cannot detect duplicate information or missing routes by itself. Compare the list against live navigation and inspect representative screenshots for clarity.

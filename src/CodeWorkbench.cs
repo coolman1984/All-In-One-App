@@ -349,6 +349,7 @@ namespace StickyPro
             doc.Editor.SelectionChanged += delegate { doc.Gutter.Invalidate(); };
             docs[file.Path] = doc;
             tabs.TabPages.Add(doc.Tab);
+            Ui.Theme(doc.Tab);
             return doc;
         }
 

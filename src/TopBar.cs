@@ -11,6 +11,12 @@ namespace StickyPro
     // One owner-drawn control; works only while the main window is on screen.
     class TopBar : LivePanel
     {
+        public static readonly string[][] ChipOptions =
+        {
+            new[] { "project", "Active project" }, new[] { "cpu", "CPU" }, new[] { "ram", "RAM" },
+            new[] { "c", "C: drive" }, new[] { "d", "D: drive" }, new[] { "apps", "Top app" },
+            new[] { "tasks", "Due today" }, new[] { "urgent", "Urgent files" }, new[] { "rec", "Recorder" }
+        };
         class Chip
         {
             public string Key, Glyph, Label, Value, Tip, Page;
@@ -80,6 +86,16 @@ namespace StickyPro
             chips.Add(new Chip { Key = key, Glyph = glyph, Label = label, Tint = ColorTranslator.FromHtml(hex), Page = page, Value = "-" });
         }
         Chip C(string key) { return chips.First(c => c.Key == key); }
+
+        public void RefreshWorkspaceStyle()
+        {
+            BackColor = Ui.Nexus ? Ui.Card : Ui.Sidebar;
+            ForeColor = Ui.Nexus ? Ui.Text : Color.White;
+            Height = Ui.S(Ui.Nexus ? 64 : 58);
+            widthCache.Clear();
+            layoutKey = null;
+            if (Live) RefreshValues();
+        }
 
         protected override void OnLive(bool on)
         {

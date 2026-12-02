@@ -2,18 +2,23 @@
 
 Newest first. One entry per task: date, what was asked, what was done, proof, what is still open.
 
+## 2026-12-02 — Phase 8 Customization Studio
+
+- Added Customize workspace from Project Hub and Settings. The Studio edits slot order, weights and presets, applies a per-project look, manages custom actions and top-bar chips, and imports or exports validated `.aio-profile.json` bundles.
+- The focused customization fixture passed preset authoring and application, palette and font fallback, chip visibility, profile round-trip and malformed import rejection. The corrected build passed all 30 suites, with a 2.09 ms median project switch and zero additional Excel processes after cleanup. Four Flow Light and Atelier Dark contact sheets at 1100×700 and 1500×900 covered 156 captures. Review found no clipping or contrast defects. The sweep reported zero capture errors and five sparse fixture notices.
+
 ## 2026-12-02 — Phase 7 Agent layout changes, actions and custom pages
 
 - Added native layouts and four presets, saved custom actions and sidebar pages, and persistent 20-step undo and redo. The project and Assistant controls expose layout undo. The three layout MCP tools validate input before changing workspace data.
 - The focused `test-agent-reshape.ps1` fixture passed live grid and sidebar updates, MCP and layout action execution, exact snapshot reload and restore, and invalid payloads that left all layout files byte-identical. The first full run passed 28 of 29 suites. An isolated retry reproduced a denied share rename under `build-test`. The unchanged Team suite passed all 50 checks with a `-ShareRoot` under `%TEMP%`.
-- Switched the disposable Team fixture to `%TEMP%` and restored the previously published PowerPoint template for portable builds. The full rerun passed 29/29 suites including live Office COM and 67 Team security checks. The project switch median was 2.19 ms. The cleanup check found zero additional Excel processes.
+- Switched the disposable Team fixture to `%TEMP%` and restored the previously published PowerPoint template for portable builds. The full rerun passed 29/29 suites including live Office COM and 67 Team security checks. The project switch median was 2.19 ms. The cleanup check found zero additional Excel processes. Hosted Windows checks passed and [PR #11](https://github.com/coolman1984/All-In-One-App/pull/11) merged. Local `main` fast-forwarded to `8851b99`.
 
 ## 2026-12-02 — Phase 6 Code Workbench and Git diff review
 
 - Added a native workbench in the Project Hub and a standalone entry point. It provides background filename and text search, UTF-8 editing, line numbers, find, atomic saves and unsaved-tab guards. It reopens the last file for the active project.
 - Added the Git diff viewer, stage, working-tree revert with a copy of the outgoing file, quick commit, snapshot comparison and the two workbench MCP tools. File and diff references can be inserted in the active project chat.
 - Current source passed `test-build.ps1` and the focused `test-code-workbench.ps1`. The fixture exercised LF, CRLF, BOM, a locked save, dirty-tab vetoes, Git status and operations, non-Git fallback and project search.
-- The first full run passed 27 of 28 suites. The isolated Office retry returned `0x800706B5` at `Excel.Application` activation, and a probe with no app assembly returned `0x80080005` at the same step. A test-owned hidden Excel startup restored activation. The second full run passed all 28 suites including live Office COM and a 2.31 ms median project switch. The wrapper saw one Excel process during shutdown, and a follow-up process check found zero. GitHub [PR #10](https://github.com/coolman1984/All-In-One-App/pull/10) carries the portable template correction and the verified Workbench tree.
+- The first full run passed 27 of 28 suites. The isolated Office retry returned `0x800706B5` at `Excel.Application` activation, and a probe with no app assembly returned `0x80080005` at the same step. A test-owned hidden Excel startup restored activation. The second full run passed all 28 suites including live Office COM and a 2.31 ms median project switch. The wrapper saw one Excel process during shutdown, and a follow-up process check found zero. Hosted Windows checks passed and [PR #10](https://github.com/coolman1984/All-In-One-App/pull/10) merged. Local `main` fast-forwarded to `ec287c9`.
 
 ## 2026-12-02 — Phase 5 Project Hub and active project switching
 
