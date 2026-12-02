@@ -9,7 +9,7 @@ $checks = @(
     'regressions','reliability','forms','dashboard','layout','office-edit','document-close','capture',
     'snip-output','recorder','visual','responsiveness','mail','explorer-paint','agent-conversations','leader-team',
     'saved-work','assistant-harness','office-com','sqlite-vault','hermes-memory','workflow-recorder',
-    'scheduled-jobs','team','team-security','upgrades','project-workspace','code-workbench'
+    'scheduled-jobs','team','team-security','upgrades','project-workspace','code-workbench','agent-reshape'
 )
 if ($Hosted) {
     $checks = $checks | Where-Object { $_ -ne 'office-com' }

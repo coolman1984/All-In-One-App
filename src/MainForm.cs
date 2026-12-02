@@ -37,6 +37,7 @@ namespace StickyPro
         NavItem navAccounts;
         AgentsPage agents;
         ProjectPage projectPage;
+        readonly Action reshapeChanged;
         CodeWorkbench workbench;
         Panel workbenchPage;
         readonly NavItem navProject;
@@ -228,7 +229,14 @@ namespace StickyPro
             Store.NotesChanged += OnNotes;
             Store.PromptsChanged += OnPrompts;
             Store.ClipsChanged += OnClips;
-            Shown += delegate { ProjectStore.Observe(ProjectStore.DiscoverAsync()); };
+            reshapeChanged = delegate
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                try { BeginInvoke(new Action(ApplyReshapeView)); }
+                catch (InvalidOperationException) { }
+            };
+            UiReshape.Changed += reshapeChanged;
+            Shown += delegate { ProjectStore.Observe(ProjectStore.DiscoverAsync()); ProjectStore.Observe(UiReshape.LoadAsync()); };
             ShowPage("dashboard");
         }
 
@@ -325,6 +333,21 @@ namespace StickyPro
         public void BuildNav()
         {
             if (navList == null) return;
+            var custom = UiReshape.Pages().ToDictionary(p => "custom:" + p.Slug);
+            foreach (var entry in navPages.Where(p => p.Key.StartsWith("custom:", StringComparison.Ordinal)).ToArray())
+            {
+                CustomPageDef updated;
+                if (custom.TryGetValue(entry.Key, out updated)) { entry.Name = updated.Title; entry.Group = updated.Group; continue; }
+                navPages.Remove(entry);
+                entry.Item.Dispose();
+            }
+            foreach (var pageDef in custom.Where(kv => !navPages.Any(p => p.Key == kv.Key)))
+            {
+                string key = pageDef.Key;
+                var item = new NavItem("\uE7C3", pageDef.Value.Title);
+                item.Click += delegate { ShowPage(key); };
+                AddNavPage(key, item, pageDef.Value.Group);
+            }
             var order = new List<Control>();
             foreach (var g in NavLayout(false))
             {
@@ -435,6 +458,7 @@ namespace StickyPro
             {
                 statusTimer.Dispose();
                 navigationTips.Dispose();
+                UiReshape.Changed -= reshapeChanged;
                 Store.NotesChanged -= OnNotes; Store.PromptsChanged -= OnPrompts; Store.ClipsChanged -= OnClips;
             }
             base.Dispose(disposing);
@@ -476,10 +500,11 @@ namespace StickyPro
 
         public System.Threading.Tasks.Task<string> OpenWorkbenchFile(string path, int line)
         {
-            if (page == "project" && projectPage != null && ProjectStore.Active != null) projectPage.SelectWorkbench();
-            else ShowPage("workbench");
+            if (page != "project" || projectPage == null || ProjectStore.Active == null || !projectPage.SelectWorkbench()) ShowPage("workbench");
             return ProjectWorkbench().OpenAsync(path, line);
         }
+
+        public Control WorkbenchHome() { EnsurePage("workbench"); return workbenchPage; }
 
         public void SendProjectFile(string path, string diff)
         {
@@ -487,11 +512,66 @@ namespace StickyPro
             if (projectPage != null) projectPage.SendFile(path, diff);
         }
 
+        public void SendProjectPrompt(string prompt)
+        {
+            if (ProjectStore.Active != null)
+            {
+                ShowPage("project");
+                if (projectPage != null && projectPage.SendPrompt(prompt)) return;
+            }
+            SetAssistant(true);
+            if (assistant != null) assistant.SendActionPrompt(prompt);
+        }
+
+        public void RunWorkspaceAction(CustomActionDef action)
+        {
+            ShowPage("project");
+            if (projectPage != null) projectPage.RunWorkspaceAction(action);
+        }
+
+        public bool CanApplyReshape()
+        {
+            return (workbench == null || workbench.CanLeave()) && loadedPages.Values.OfType<ProjectPage>().All(p => p.CanSwitch());
+        }
+
+        public async void ApplyReshape(Func<System.Threading.Tasks.Task<UiReshape.State>> change)
+        {
+            if (!CanApplyReshape()) return;
+            try { await change(); }
+            catch (Exception ex) { if (!IsDisposed) Status(ex.Message); }
+        }
+
+        void ApplyReshapeView()
+        {
+            if (IsDisposed) return;
+            if (UiReshape.ApplyAppearance()) Ui.Theme(this);
+            BuildNav();
+            foreach (var key in loadedPages.Keys.Where(k => k.StartsWith("custom:", StringComparison.Ordinal)).ToArray())
+            {
+                var custom = UiReshape.Page(key.Substring(7));
+                var view = loadedPages[key];
+                if (custom == null || ((view is ProjectPage) != (custom.Kind == "layout")))
+                {
+                    if (page == key) ShowPage("project");
+                    loadedPages.Remove(key);
+                    view.Dispose();
+                }
+            }
+            foreach (var project in loadedPages.Values.OfType<ProjectPage>().ToArray()) project.RefreshWorkspace();
+            if (assistant != null) assistant.UpdateLayoutUndo();
+        }
+
         public void ShowPage(string p)
         {
             if (string.IsNullOrEmpty(p)) p = "dashboard";
             if (AssistantWide) SetAssistantWide(false);   // opening a page brings it back beside the Assistant
-            string key = p.Split(':')[0];
+            bool custom = p.StartsWith("custom:", StringComparison.Ordinal);
+            string key = custom ? p : p.Split(':')[0];
+            if (custom)
+            {
+                var definition = UiReshape.Page(p.Substring(7));
+                if (definition == null || (!string.IsNullOrEmpty(definition.ProjectId) && !SwitchProject(definition.ProjectId))) return;
+            }
             if (p != key && key != "system" && key != "chrome") return;
             if (key == "home") key = "dashboard";
             EnsurePage(key);
@@ -507,7 +587,7 @@ namespace StickyPro
                 page = target;
                 navHome.Selected = target == "dashboard";
                 navProject.Selected = target == "project";
-                foreach (var entry in loadedPages) entry.Value.Visible = entry.Key == target;
+                foreach (var entry in loadedPages.ToArray()) entry.Value.Visible = entry.Key == target;
                 navNotes.Selected = target == "notes";
                 navPrompts.Selected = target == "prompts";
                 navClips.Selected = target == "clips";
@@ -528,6 +608,7 @@ namespace StickyPro
                 navBrowser.Selected = target == "browser";
                 navDocs.Selected = target == "documents";
                 navAccounts.Selected = target == "accounts";
+                foreach (var item in navPages.Where(x => x.Key.StartsWith("custom:", StringComparison.Ordinal))) item.Item.Selected = item.Key == target;
             });
             if (target == "workbench")
             {
@@ -572,7 +653,12 @@ namespace StickyPro
                 case "documents": control = documents = new DocumentsPage(); break;
                 // "mail" (MailPage) is switched off: it caused problems (owner, 2026-11-26).
                 case "accounts": control = accountsPage = new AccountsPage(); break;
-                default: return;
+                default:
+                    if (!key.StartsWith("custom:", StringComparison.Ordinal)) return;
+                    var custom = UiReshape.Page(key.Substring(7));
+                    if (custom == null) return;
+                    control = custom.Kind == "canvas" ? (Control)ProjectPage.CanvasView(custom.CanvasSlug) : new ProjectPage(this, custom.Slug);
+                    break;
             }
             control.Visible = false;
             content.Controls.Add(control);
@@ -640,6 +726,9 @@ namespace StickyPro
                 { "markdown_note", mdNote }
             };
             ProjectStore.Context(d);
+            var layout = UiReshape.LayoutFor(ProjectStore.Active);
+            d["workspace_layout"] = layout == null ? "" : layout.Id;
+            d["can_undo_layout"] = UiReshape.CanUndo;
 
             if (documents != null && documents.ActiveEditor != null && documents.ActiveEditor.Kind == "excel")
             {

@@ -16,6 +16,7 @@ This app runs inside a closed, isolated corporate/factory local intranet behind 
 | MCP Tools Registry & Companion Handlers | [ApiTools.cs](../src/ApiTools.cs), [ApiTools.Companion.cs](../src/ApiTools.Companion.cs) | [Assistant harness](../tools/test-assistant-harness.ps1), [upgrades](../tools/test-upgrades.ps1) |
 | Project Hub, active project and project discovery | [ProjectStore.cs](../src/ProjectStore.cs), [ProjectPage.cs](../src/ProjectPage.cs), [Projects.cs](../src/Projects.cs) | [Project workspace](../tools/test-project-workspace.ps1) |
 | Code Workbench and Git review | [CodeWorkbench.cs](../src/CodeWorkbench.cs), [GitDiff.cs](../src/GitDiff.cs) | [Code Workbench](../tools/test-code-workbench.ps1) |
+| Agent layout changes, presets and custom pages | [UiReshape.cs](../src/UiReshape.cs), [ProjectPage.cs](../src/ProjectPage.cs) | [Agent reshape](../tools/test-agent-reshape.ps1) |
 | Generated chat files | [ChatFiles.cs](../src/ChatFiles.cs) and the bundled PowerPoint template | [Saved work](../tools/test-saved-work.ps1) |
 | Account selection and leader teams | [AgentAccounts.cs](../src/AgentAccounts.cs), [LeaderTeam.cs](../src/LeaderTeam.cs) | [Leader teams](../tools/test-leader-team.ps1) |
 | Terminal launches and history | [Terminal.cs](../src/Terminal.cs), [History.cs](../src/History.cs) | [Saved work](../tools/test-saved-work.ps1), [upgrades](../tools/test-upgrades.ps1) |

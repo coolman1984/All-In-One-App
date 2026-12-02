@@ -58,6 +58,7 @@ namespace StickyPro
         {
             string m = NormalizeWorkspace(mode);
             if (m == "all" || string.IsNullOrEmpty(pageKey)) return true;
+            if (pageKey.StartsWith("custom:", StringComparison.Ordinal)) return true;
             if (m == "daily") return DailyPages.Contains(pageKey);
             if (m == "dev") return DevPages.Contains(pageKey);
             if (m == "files") return FilesPages.Contains(pageKey);

@@ -17,8 +17,17 @@ namespace StickyPro
         static readonly HashSet<string> SkippedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { ".git", "node_modules", "bin", "obj", "build-test", "dist" };
         readonly MainForm main;
+        readonly string customSlug;
+        readonly FlowLayoutPanel actionsBar;
+        readonly Button undoLayout;
+        readonly Dictionary<string, Control> localSlots = new Dictionary<string, Control>();
+        readonly Dictionary<Control, Control> slotHomes = new Dictionary<Control, Control>();
+        readonly List<AssistantPanel> slotAssistants = new List<AssistantPanel>();
+        WorkspaceGrid workspaceGrid;
+        WorkspaceLayoutSpec renderedLayout;
+        string renderedProject;
         readonly ComboBox projects, kind;
-        readonly Label folder, empty, terminalStatus, fileStatus;
+        readonly Label heading, folder, empty, terminalStatus, fileStatus;
         readonly TabControl slots;
         readonly ListBox chats, tasks, notes, files;
         readonly Panel chatHost;
@@ -31,14 +40,15 @@ namespace StickyPro
         int fileGeneration;
         bool setting, started;
 
-        public ProjectPage(MainForm main)
+        public ProjectPage(MainForm main, string customSlug = null)
         {
             this.main = main;
+            this.customSlug = customSlug;
             Dock = DockStyle.Fill;
             BackColor = Ui.Bg;
             Padding = new Padding(Ui.S(12));
 
-            var heading = LabelFor("Project Hub", Ui.Bold);
+            heading = LabelFor("Project Hub", Ui.Bold);
             heading.Dock = DockStyle.Top;
             heading.Height = Ui.S(27);
             var bar = MainForm.Bar();
@@ -63,6 +73,10 @@ namespace StickyPro
             bar.Controls.Add(Ui.Btn("+ New project", delegate { EditProject(null); }, true));
             bar.Controls.Add(kind);
             bar.Controls.Add(edit);
+            undoLayout = Ui.Btn("Undo layout", delegate { main.ApplyReshape(() => UiReshape.Travel(false)); });
+            bar.Controls.Add(undoLayout);
+            actionsBar = MainForm.Bar();
+            actionsBar.AccessibleName = "Project actions";
 
             folder = LabelFor("", Ui.Small);
             folder.Dock = DockStyle.Top;
@@ -88,8 +102,10 @@ namespace StickyPro
             paired.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             tasks = Items("Project tasks", false);
             notes = Items("Project notes", false);
-            paired.Controls.Add(TitledList("Tasks", tasks), 0, 0);
-            paired.Controls.Add(TitledList("Notes", notes), 1, 0);
+            var taskList = TitledList("Tasks", tasks);
+            var noteList = TitledList("Notes", notes);
+            paired.Controls.Add(taskList, 0, 0);
+            paired.Controls.Add(noteList, 1, 0);
             work.Controls.Add(paired);
             var documents = NewSlot("Documents & Files");
             files = Items("Project documents and files", false);
@@ -120,10 +136,16 @@ namespace StickyPro
             workbenchSlot = NewSlot("Workbench");
             diffSlot = NewSlot("Diff");
             bar.Controls.Add(Ui.Btn("Open workbench", delegate { main.ShowPage("workbench"); }));
+            RememberSlot("agents", WrapSlot(agents));
+            RememberSlot("tasks", taskList);
+            RememberSlot("notes", noteList);
+            RememberSlot("documents", WrapSlot(documents));
+            RememberSlot("terminal", WrapSlot(terminal));
             slots.SelectedIndexChanged += delegate { if (!setting) ActivateSlot(); };
 
             Controls.Add(empty);
             Controls.Add(slots);
+            Controls.Add(actionsBar);
             Controls.Add(folder);
             Controls.Add(bar);
             Controls.Add(heading);
@@ -132,7 +154,22 @@ namespace StickyPro
             Store.NotesChanged += RefreshWork;
             AgentStore.Changed += RefreshChats;
             Store.ActivityChanged += InvalidateFiles;
+            HandleCreated += delegate { BeginInvoke(new Action(() => { if (!IsDisposed && Visible) RefreshWorkspace(); })); };
             RefreshHeader();
+        }
+
+        static Control WrapSlot(Control home)
+        {
+            var view = new Panel { Dock = DockStyle.Fill };
+            foreach (var child in home.Controls.Cast<Control>().ToArray()) view.Controls.Add(child);
+            home.Controls.Add(view);
+            return view;
+        }
+
+        void RememberSlot(string kind, Control control)
+        {
+            localSlots.Add(kind, control);
+            slotHomes.Add(control, control.Parent);
         }
 
         sealed class Row
@@ -248,12 +285,157 @@ namespace StickyPro
             finally { setting = false; }
             if (scopeChange) { fileScope = null; Interlocked.Increment(ref fileGeneration); }
             if (change && chatPane != null) chatPane.Visible = false;
+            RefreshWorkspace();
             ActivateSlot();
         }
+
+        public void RefreshWorkspace()
+        {
+            if (IsDisposed) return;
+            var definition = customSlug == null ? null : UiReshape.Page(customSlug);
+            var layout = definition == null ? UiReshape.LayoutFor(current) : UiReshape.Layout(definition.LayoutId);
+            heading.Text = definition == null ? "Project Hub" : definition.Title;
+            undoLayout.Visible = UiReshape.CanUndo;
+            var actions = layout != null && !layout.ShowActionBar ? new List<CustomActionDef>() : UiReshape.Actions(current == null ? "" : current.Id);
+            if (actionsBar.Tag as string != Store.Js().Serialize(actions))
+            {
+                foreach (var old in actionsBar.Controls.Cast<Control>().ToArray()) old.Dispose();
+                foreach (var action in actions)
+                    actionsBar.Controls.Add(Ui.Btn(action.Label, delegate { RunCustomAction(action); }));
+                actionsBar.Tag = Store.Js().Serialize(actions);
+            }
+            actionsBar.Visible = actions.Count > 0;
+            if (!Visible || !IsHandleCreated) return;
+            string project = current == null ? "" : current.Id;
+            bool changed = project != renderedProject || (renderedLayout == null) != (layout == null) ||
+                (layout != null && renderedLayout != null && (layout.Id != renderedLayout.Id || layout.Updated != renderedLayout.Updated));
+            if (!changed) { slots.Visible = workspaceGrid == null && current != null; empty.Visible = workspaceGrid == null && current == null; return; }
+            ReleaseGrid();
+            renderedLayout = layout;
+            renderedProject = project;
+            slots.Visible = layout == null && current != null;
+            empty.Visible = layout == null && current == null;
+            if (layout != null)
+            {
+                var used = new HashSet<string>();
+                workspaceGrid = new WorkspaceGrid(layout, slot => SlotControl(slot, used));
+                Controls.Add(workspaceGrid);
+                workspaceGrid.SendToBack();
+                Ui.Theme(workspaceGrid);
+                ActivateSlot();
+            }
+        }
+
+        void ReleaseGrid()
+        {
+            if (workspaceGrid == null) return;
+            foreach (var entry in slotHomes)
+            {
+                if (!workspaceGrid.Contains(entry.Key)) continue;
+                if (entry.Value.IsDisposed) continue;
+                if (entry.Value is TableLayoutPanel)
+                    ((TableLayoutPanel)entry.Value).Controls.Add(entry.Key, entry.Key == localSlots["tasks"] ? 0 : 1, 0);
+                else entry.Value.Controls.Add(entry.Key);
+            }
+            workspaceGrid.Dispose();
+            workspaceGrid = null;
+            slotAssistants.Clear();
+        }
+
+        Control SlotControl(SlotSpec slot, HashSet<string> used)
+        {
+            Control view;
+            if (localSlots.TryGetValue(slot.Kind, out view) && used.Add(slot.Kind)) return view;
+            if ((slot.Kind == "workbench" || slot.Kind == "diff") && used.Add(slot.Kind))
+            {
+                var editor = main.ProjectWorkbench();
+                view = slot.Kind == "workbench" ? (Control)editor : editor.DiffPanel;
+                slotHomes[view] = main.WorkbenchHome();
+                string target = slot.Target;
+                WhenVisible(view, delegate
+                {
+                    if (slot.Kind == "diff") editor.DiffPanel.RefreshDiff(string.IsNullOrWhiteSpace(target) ? null : target);
+                    else if (!string.IsNullOrWhiteSpace(target)) OpenEmbeddedFile(editor, target);
+                });
+                return view;
+            }
+            switch (slot.Kind)
+            {
+                case "assistant":
+                    var assistantView = new AssistantPanel(main);
+                    slotAssistants.Add(assistantView);
+                    return assistantView;
+                case "canvas": return CanvasView(UiReshape.ValidSlug(slot.Target) ? slot.Target : DashboardGen.LiveCanvasSlug);
+                case "explorer":
+                    var explorer = new ExplorerPage();
+                    string folderPath = string.IsNullOrWhiteSpace(slot.Target) && current != null ? current.Folder : slot.Target;
+                    WhenVisible(explorer, delegate { if (!string.IsNullOrWhiteSpace(folderPath)) explorer.OpenPath(folderPath); });
+                    return explorer;
+                case "browser":
+                    var browser = new BrowserPage();
+                    WhenVisible(browser, delegate { if (!string.IsNullOrWhiteSpace(slot.Target)) browser.Open(slot.Target); });
+                    return browser;
+                case "kpi":
+                    var label = LabelFor("", Ui.Bold);
+                    Action refresh = delegate { if (!label.IsDisposed) label.Text = Store.Tasks.Count(t => !t.Done && ProjectStore.IncludesTask(current, t)) + " open project tasks"; };
+                    Store.TasksChanged += refresh;
+                    label.Disposed += delegate { Store.TasksChanged -= refresh; };
+                    refresh();
+                    return label;
+                default: return Ui.Btn("Open " + slot.Kind, delegate { main.ShowPage(slot.Kind == "terminal" ? "terminals" : slot.Kind); });
+            }
+        }
+
+        public static Control CanvasView(string slug)
+        {
+            var view = new BrowserPage();
+            string path = Path.Combine(DashboardGen.Dir, slug + ".html");
+            WhenVisible(view, delegate { view.OpenOrReloadFile(path); });
+            return view;
+        }
+
+        static void WhenVisible(Control control, Action open)
+        {
+            EventHandler start = null;
+            start = delegate
+            {
+                if (!control.Visible || !control.IsHandleCreated) return;
+                control.VisibleChanged -= start;
+                control.HandleCreated -= start;
+                control.BeginInvoke(new Action(() => { if (!control.IsDisposed && control.Visible) open(); }));
+            };
+            control.VisibleChanged += start;
+            control.HandleCreated += start;
+            start(control, EventArgs.Empty);
+        }
+
+        async void OpenEmbeddedFile(CodeWorkbench editor, string path)
+        {
+            try { await editor.OpenAsync(path, 0); }
+            catch (Exception ex) { if (!IsDisposed) main.Status(ex.Message); }
+        }
+
+        async void RunCustomAction(CustomActionDef action)
+        {
+            if (action.Kind == "layout" && !main.CanApplyReshape()) return;
+            var project = current;
+            try { await Task.Run(() => UiReshape.RunAction(action, project)); }
+            catch (Exception ex) { if (!IsDisposed) main.Status(ex.Message); }
+        }
+
+        public void RunWorkspaceAction(CustomActionDef action) { RunCustomAction(action); }
 
         void ActivateSlot()
         {
             if (!Visible || current == null) return;
+            if (workspaceGrid != null)
+            {
+                RefreshChats();
+                RefreshWork();
+                if (InGrid("documents")) LoadFiles();
+                if (InGrid("terminal")) terminalStatus.Text = current.Folder;
+                return;
+            }
             switch (slots.SelectedIndex)
             {
                 case 0: RefreshChats(); break;
@@ -269,6 +451,8 @@ namespace StickyPro
             }
         }
 
+        bool InGrid(string kind) { return workspaceGrid != null && renderedLayout.Slots.Any(slot => slot.Kind == kind); }
+
         static void HostEditor(Control host, Control editor)
         {
             if (editor.Parent == host) return;
@@ -276,7 +460,25 @@ namespace StickyPro
             Ui.Theme(editor);
         }
 
-        public void SelectWorkbench() { slots.SelectedTab = workbenchSlot; }
+        public bool SelectWorkbench()
+        {
+            if (workspaceGrid != null) return InGrid("workbench");
+            slots.SelectedTab = workbenchSlot;
+            return true;
+        }
+
+        public bool SendPrompt(string prompt)
+        {
+            if (current == null || current.Folder.Length == 0) return false;
+            if (workspaceGrid != null && !InGrid("agents")) return false;
+            slots.SelectedIndex = 0;
+            if (chatPane == null || !chatPane.Visible) StartChat();
+            if (chatPane == null || !chatPane.Visible) return false;
+            if (chatPane.Busy || !string.IsNullOrWhiteSpace(chatPane.Chat.PendingInput)) chatPane.InsertText(prompt);
+            else chatPane.SendText(prompt);
+            chatPane.FocusInput();
+            return true;
+        }
 
         public void SendFile(string path, string diff)
         {
@@ -292,7 +494,7 @@ namespace StickyPro
 
         void RefreshWork()
         {
-            if (IsDisposed || !Visible || slots.SelectedIndex != 1 || current == null) return;
+            if (IsDisposed || !Visible || (slots.SelectedIndex != 1 && !InGrid("tasks") && !InGrid("notes")) || current == null) return;
             SetRows(tasks, Store.Tasks.Where(t => ProjectStore.IncludesTask(current, t)).OrderBy(t => t.Done).ThenByDescending(t => t.Modified)
                 .Select(t => new Row { Title = (t.Done ? "✓  " : "") + t.Title, Key = t.Id, Open = () => main.SelectTask(t) }));
             SetRows(notes, Store.Notes.Where(n => !n.Archived && ProjectStore.IncludesNote(current, n)).OrderByDescending(n => n.Modified)
@@ -301,7 +503,7 @@ namespace StickyPro
 
         void RefreshChats()
         {
-            if (IsDisposed || !Visible || slots.SelectedIndex != 0 || current == null || setting) return;
+            if (IsDisposed || !Visible || (slots.SelectedIndex != 0 && !InGrid("agents")) || current == null || setting) return;
             var scoped = AgentStore.Chats.Where(c => ProjectStore.IncludesChat(current, c)).OrderByDescending(c => c.Updated).ToList();
             var selected = scoped.FirstOrDefault(c => chatPane != null && chatPane.Visible && chatPane.Chat == c)
                 ?? scoped.FirstOrDefault(c => c.Id == current.LastChatId) ?? scoped.FirstOrDefault();
@@ -344,7 +546,7 @@ namespace StickyPro
 
         public bool CanSwitch()
         {
-            if (chatPane == null || !chatPane.Busy) return true;
+            if ((chatPane == null || !chatPane.Busy) && !slotAssistants.Any(p => p.IsWorking)) return true;
             main.Status("Wait for the project chat to finish or stop it before switching.");
             return false;
         }
@@ -365,7 +567,7 @@ namespace StickyPro
         void InvalidateFiles()
         {
             fileScope = null;
-            if (Visible && current != null && slots.SelectedIndex == 2) LoadFiles();
+            if (Visible && current != null && (slots.SelectedIndex == 2 || InGrid("documents"))) LoadFiles();
         }
 
         async void LoadFiles()
@@ -528,6 +730,7 @@ namespace StickyPro
                 Store.NotesChanged -= RefreshWork;
                 AgentStore.Changed -= RefreshChats;
                 Store.ActivityChanged -= InvalidateFiles;
+                ReleaseGrid();
             }
             base.Dispose(disposing);
         }

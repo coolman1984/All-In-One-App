@@ -2,19 +2,25 @@
 
 Newest first. One entry per task: date, what was asked, what was done, proof, what is still open.
 
+## 2026-12-02 — Phase 7 Agent layout changes, actions and custom pages
+
+- Added native layouts and four presets, saved custom actions and sidebar pages, and persistent 20-step undo and redo. The project and Assistant controls expose layout undo. The three layout MCP tools validate input before changing workspace data.
+- The focused `test-agent-reshape.ps1` fixture passed live grid and sidebar updates, MCP and layout action execution, exact snapshot reload and restore, and invalid payloads that left all layout files byte-identical. The first full run passed 28 of 29 suites. An isolated retry reproduced a denied share rename under `build-test`. The unchanged Team suite passed all 50 checks with a `-ShareRoot` under `%TEMP%`.
+- Switched the disposable Team fixture to `%TEMP%` and restored the previously published PowerPoint template for portable builds. The full rerun passed 29/29 suites including live Office COM and 67 Team security checks. The project switch median was 2.19 ms. The cleanup check found zero additional Excel processes.
+
 ## 2026-12-02 — Phase 6 Code Workbench and Git diff review
 
 - Added a native workbench in the Project Hub and a standalone entry point. It provides background filename and text search, UTF-8 editing, line numbers, find, atomic saves and unsaved-tab guards. It reopens the last file for the active project.
 - Added the Git diff viewer, stage, working-tree revert with a copy of the outgoing file, quick commit, snapshot comparison and the two workbench MCP tools. File and diff references can be inserted in the active project chat.
 - Current source passed `test-build.ps1` and the focused `test-code-workbench.ps1`. The fixture exercised LF, CRLF, BOM, a locked save, dirty-tab vetoes, Git status and operations, non-Git fallback and project search.
-- The first full run passed 27 of 28 suites. The isolated Office retry returned `0x800706B5` at `Excel.Application` activation, and a probe with no app assembly returned `0x80080005` at the same step. A test-owned hidden Excel startup restored activation. The second full run passed all 28 suites including live Office COM and a 2.31 ms median project switch. The wrapper saw one Excel process during shutdown, and a follow-up process check found zero. GitHub publication and Phases 7–9 remain open.
+- The first full run passed 27 of 28 suites. The isolated Office retry returned `0x800706B5` at `Excel.Application` activation, and a probe with no app assembly returned `0x80080005` at the same step. A test-owned hidden Excel startup restored activation. The second full run passed all 28 suites including live Office COM and a 2.31 ms median project switch. The wrapper saw one Excel process during shutdown, and a follow-up process check found zero. GitHub [PR #10](https://github.com/coolman1984/All-In-One-App/pull/10) carries the portable template correction and the verified Workbench tree.
 
 ## 2026-12-02 — Phase 5 Project Hub and active project switching
 
 - Added saved and discovered project profiles, the Project Hub, the active project chip, the `Ctrl+K` Project scope and three project MCP tools. The hub filters tasks, notes, chats and files by project, restores the selected chat and saves terminal drafts across switches. Running chats block the switch until the turn ends or is stopped.
 - Current source passed `test-build.ps1`, `test-project-workspace.ps1` and `test-all.ps1` with 27 suites including live Office COM. The isolated ten-switch median was 1.15 ms. Tests covered project reload, exact scope matching, discovered profile persistence, the active profile and terminal draft recovery.
 - `test-ui-sweep.ps1 -Quick` captured 35 routes at 1500×900 in Soft Light with zero errors. The existing sparse offline Accounts screen produced one notice. The Project Hub screenshot was inspected.
-- The installed release still corresponds to the preceding milestone. Workbench file restoration opens the file in Phase 6. Custom actions and layout undo arrive in Phase 7, and sync status arrives in Phase 9. The verified local commit is `9932e8d`. Git push returned HTTP 502, and the enterprise gateway returned HTTP 403 on the GitHub connector's write. The PR and main sync remain open.
+- Local commit `9932e8d` passed the local gates. Hosted `test-saved-work.ps1` could not open the NASCA-wrapped template from the preceding upgrade. Commit `387937d` restored the plain PowerPoint template already published on `main`. The hosted Windows gate then passed, [PR #9](https://github.com/coolman1984/All-In-One-App/pull/9) merged, and local `main` fast-forwarded to `40031ad`.
 
 ## 2026-12-02 — Living Project Super-Workspace, Agent UI Reshaping, Full Customization & Sync plan (Rev 1 + Codex Sol 6.2 High Spec)
 

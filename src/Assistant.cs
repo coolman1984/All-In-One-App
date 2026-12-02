@@ -17,6 +17,7 @@ namespace StickyPro
         readonly ComboBox chats;
         readonly FlowLayoutPanel modeBar;
         readonly Button btnSolo, btnCouncil, btnLeader, btnTeam, btnWorkspace, btnRec;
+        readonly Button undoLayout;
         readonly Label statusBar;
         readonly FlowLayoutPanel orders;
         readonly Panel host;
@@ -114,6 +115,9 @@ namespace StickyPro
             modeBar.Controls.Add(btnRec);
             modeBar.Controls.Add(ModeBtn("Build workflow", "Turn the last recording into a reusable workflow", delegate { BuildLastRecording(); }));
             modeBar.Controls.Add(ModeBtn("Brain", "Inspect and edit Memory, Goals, Vault SQL, Skills, Tools & Recordings", delegate { BrainWindow.Open(FindForm(), "memory"); }));
+            undoLayout = ModeBtn("Undo layout", "Restore the preceding workspace layout", delegate { main.ApplyReshape(() => UiReshape.Travel(false)); });
+            modeBar.Controls.Add(undoLayout);
+            UpdateLayoutUndo();
 
             // Live Companion Status bar: shows current page awareness and updates live on AssistantHarness.Activity.
             statusBar = new Label
@@ -184,6 +188,15 @@ namespace StickyPro
         public static List<string> Dirs() { return AssistantHarness.Dirs(); }
 
         public void FocusInput() { if (pane != null) pane.FocusInput(); }
+        public bool IsWorking { get { return pane != null && pane.Busy; } }
+        public void UpdateLayoutUndo() { if (undoLayout != null) undoLayout.Visible = UiReshape.CanUndo; }
+        public void SendActionPrompt(string prompt)
+        {
+            if (pane == null || pane.Chat == null) return;
+            if (pane.Busy || !string.IsNullOrWhiteSpace(pane.Chat.PendingInput)) pane.InsertText(prompt);
+            else pane.SendText(prompt);
+            pane.FocusInput();
+        }
 
         public void SetMode(string mode)
         {
