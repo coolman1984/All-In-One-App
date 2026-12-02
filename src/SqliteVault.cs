@@ -397,6 +397,8 @@ namespace StickyPro
         // Document Ingestion (Dynamic Per-Sheet SQL Tables + FTS)
         // =====================================================================
 
+        public static event Action IndexChanged;
+
         public static Dictionary<string, object> IngestDoc(ExtractedDoc doc)
         {
             if (doc == null) throw new ArgumentNullException("doc");
@@ -571,6 +573,8 @@ namespace StickyPro
                     }
 
                     ExecLocked("COMMIT;");
+                    var changed = IndexChanged;
+                    if (changed != null) ThreadPool.QueueUserWorkItem(_ => changed());
 
                     var result = new Dictionary<string, object>
                     {

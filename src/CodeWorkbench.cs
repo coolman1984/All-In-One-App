@@ -81,7 +81,7 @@ namespace StickyPro
             public TabPage Tab;
             public RichTextBox Editor;
             public LineNumbers Gutter;
-            public Label DiskAlert;
+            public FlowLayoutPanel DiskAlert;
             public bool Saving, Updating, Dirty;
             public int ReloadGeneration;
             public string Text { get { return WorkbenchFile.Normalize(Editor.Text); } }
@@ -158,7 +158,7 @@ namespace StickyPro
             searchPanel.Controls.Add(searchResults);
             searchPanel.Controls.Add(searchBar);
 
-            tabs = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Open files" };
+            tabs = new WorkspaceTabs { Dock = DockStyle.Fill, AccessibleName = "Open files" };
             tabs.SelectedIndexChanged += delegate { RefreshActions(); };
             status = new Label { Dock = DockStyle.Bottom, Height = Ui.S(24), ForeColor = Ui.Muted, Font = Ui.Small, AutoEllipsis = true };
             status.Text = "Choose a file from the project or open a UTF-8 file.";
@@ -168,6 +168,7 @@ namespace StickyPro
             Controls.Add(status);
             Controls.Add(bar);
             diffPanel = new GitDiffPanel(this);
+            ProjectSync.FilesChanged += FilesChanged;
             RefreshActions();
         }
 
@@ -332,8 +333,13 @@ namespace StickyPro
             doc.Editor = new RichTextBox { Dock = DockStyle.Fill, Font = codeFont, DetectUrls = false, WordWrap = false,
                 AcceptsTab = true, BackColor = Ui.Card, ForeColor = Ui.Text, BorderStyle = BorderStyle.None, AccessibleName = "Code editor" };
             doc.Gutter = new LineNumbers(doc.Editor) { Dock = DockStyle.Left, Width = Ui.S(46) };
-            doc.DiskAlert = new Label { Dock = DockStyle.Top, Height = Ui.S(26), ForeColor = Ui.Warning, BackColor = Ui.Card,
-                Text = "File changed on disk. Review it in Diff before saving.", Visible = false, AutoEllipsis = true };
+            doc.DiskAlert = MainForm.Bar();
+            doc.DiskAlert.Visible = false;
+            doc.DiskAlert.AccessibleName = "File changed on disk";
+            doc.DiskAlert.Controls.Add(new Label { Text = "File changed on disk", AutoSize = true,
+                ForeColor = Ui.Warning, Margin = new Padding(Ui.S(4), Ui.S(7), Ui.S(7), 0) });
+            doc.DiskAlert.Controls.Add(Ui.Btn("Reload", delegate { ReviewExternalFile(doc, true); }));
+            doc.DiskAlert.Controls.Add(Ui.Btn("Diff", delegate { ReviewExternalFile(doc, false); }));
             doc.Tab.Controls.Add(doc.Editor);
             doc.Tab.Controls.Add(doc.Gutter);
             doc.Tab.Controls.Add(doc.DiskAlert);
@@ -471,6 +477,65 @@ namespace StickyPro
             return true;
         }
 
+        void FilesChanged(string[] paths, bool structural)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (IsDisposed) return;
+                    foreach (string file in docs.Keys.ToArray())
+                        if (paths == null || paths.Any(path => string.Equals(path, file, StringComparison.OrdinalIgnoreCase) ||
+                            file.StartsWith(path.TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+                            RefreshOpenFile(file);
+                    if (structural && Visible && profile != null) IndexFiles();
+                }));
+            }
+            catch (InvalidOperationException) { }
+        }
+
+        async void ReviewExternalFile(Document doc, bool reload)
+        {
+            if (IsDisposed || doc.Tab.IsDisposed || doc.Saving) return;
+            string path = doc.File.Path, draft = doc.Text;
+            bool preserve = doc.Dirty;
+            int request = ++doc.ReloadGeneration;
+            try
+            {
+                string backup = null;
+                var file = await Task.Run(() =>
+                {
+                    var current = WorkbenchFile.Read(path);
+                    if (reload && preserve)
+                    {
+                        backup = Path.Combine(Store.SnapshotsDir, "workbench-reload-" + Store.NewId() + "-" + Path.GetFileName(path));
+                        TeamClient.WriteAtomic(backup, draft);
+                    }
+                    return current;
+                });
+                if (IsDisposed || doc.Tab.IsDisposed || doc.Saving || request != doc.ReloadGeneration || draft != doc.Text) return;
+                if (!reload)
+                {
+                    string patch = await Task.Run(() => GitDiff.CompareText(Path.GetFileName(path), draft, file.Text));
+                    if (IsDisposed || doc.Tab.IsDisposed) return;
+                    using (var view = new Form { Text = "Editor → disk diff", StartPosition = FormStartPosition.CenterParent,
+                        ClientSize = Ui.S(710, 450), ShowInTaskbar = false })
+                    {
+                        view.Controls.Add(new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, WordWrap = false,
+                            Font = codeFont, Text = patch.Length == 0 ? "The editor and disk match." : patch });
+                        Ui.Theme(view);
+                        Ui.DarkTitle(view);
+                        view.ShowDialog(this);
+                    }
+                    return;
+                }
+                LoadEditor(doc, file);
+                Report(backup == null ? "Reloaded file." : "Reloaded file. Your edit was saved to " + backup);
+            }
+            catch (Exception ex) { if (!IsDisposed && !doc.Tab.IsDisposed) Report(ex.Message); }
+        }
+
         public async void RefreshOpenFile(string path)
         {
             Document doc;
@@ -479,7 +544,8 @@ namespace StickyPro
             try
             {
                 var file = await Task.Run(() => WorkbenchFile.Read(path));
-                if (IsDisposed || doc.Tab.IsDisposed || request != doc.ReloadGeneration || doc.File.SameBytes(file)) return;
+                if (IsDisposed || doc.Tab.IsDisposed || request != doc.ReloadGeneration) return;
+                if (doc.File.SameBytes(file)) { doc.DiskAlert.Visible = false; return; }
                 if (doc.Dirty || doc.Saving) { doc.DiskAlert.Visible = true; return; }
                 int caret = doc.Editor.SelectionStart;
                 LoadEditor(doc, file);
@@ -597,6 +663,7 @@ namespace StickyPro
         {
             if (disposing)
             {
+                ProjectSync.FilesChanged -= FilesChanged;
                 Interlocked.Increment(ref bindingGeneration);
                 Interlocked.Increment(ref fileGeneration);
                 Interlocked.Increment(ref searchGeneration);

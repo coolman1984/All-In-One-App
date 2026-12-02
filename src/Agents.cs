@@ -874,6 +874,7 @@ namespace StickyPro
             view.Working = null; view.LastTool = null; view.Relayout(false);
             send.Text = "Send"; tick.Stop(); checkpoint.Stop();
             AgentStore.Save(Chat);
+            ProjectSync.AgentTurnCompleted();
             RaiseChanged();
             UpdateUsage();
             // Messages typed while the agents worked go out now, as one message.

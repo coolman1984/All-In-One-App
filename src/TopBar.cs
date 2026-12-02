@@ -15,7 +15,8 @@ namespace StickyPro
         {
             new[] { "project", "Active project" }, new[] { "cpu", "CPU" }, new[] { "ram", "RAM" },
             new[] { "c", "C: drive" }, new[] { "d", "D: drive" }, new[] { "apps", "Top app" },
-            new[] { "tasks", "Due today" }, new[] { "urgent", "Urgent files" }, new[] { "rec", "Recorder" }
+            new[] { "tasks", "Due today" }, new[] { "urgent", "Urgent files" }, new[] { "rec", "Recorder" },
+            new[] { "sync", "Workspace sync" }
         };
         class Chip
         {
@@ -53,6 +54,7 @@ namespace StickyPro
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Dock = DockStyle.Top; Height = Ui.S(Ui.Nexus ? 64 : 58); BackColor = Ui.Nexus ? Ui.Card : Ui.Sidebar; ForeColor = Ui.Nexus ? Ui.Text : Color.White;
             Add("project", "\uE8F1", "Active project", "#64748B", "project");
+            Add("sync", "\uE895", "Workspace sync", "#64748B", "project");
             Add("cpu", "", "CPU", "#3B82F6", "system:procs");
             Add("ram", "", "RAM", "#8B5CF6", "system:procs");
             Add("c", "", "C:", "#14B8A6", "system:drives");
@@ -71,6 +73,7 @@ namespace StickyPro
                 catch (InvalidOperationException) { }
             };
             ProjectStore.ProjectChanged += projectUpdate;
+            ProjectSync.StatusChanged += projectUpdate;
             // Store events can come in bursts (typing in a note, copying): recompute the data facts once, 400 ms after the last one.
             storeUpdate = () => { facts = null; if (Live) { factsTimer.Stop(); factsTimer.Start(); } };
             factsTimer.Tick += delegate { factsTimer.Stop(); if (Live) RefreshValues(); };
@@ -138,6 +141,12 @@ namespace StickyPro
             var projectChip = C("project");
             projectChip.Value = project == null ? "Projects" : Ui.OneLine(project.Name, 20);
             projectChip.Tip = project == null ? "Open Project Hub" : project.Name + (string.IsNullOrEmpty(project.Folder) ? "" : "\n" + project.Folder);
+            var sync = C("sync");
+            sync.Visible = Store.Settings.SyncEnabled;
+            sync.Alert = ProjectSync.Status == "offline";
+            sync.Tint = Amber;
+            sync.Value = sync.Alert ? "Offline" : ProjectSync.StatusText;
+            sync.Tip = "Workspace sync: " + ProjectSync.StatusText;
             foreach (var chip in chips)
                 if (Store.Settings.TopBarHiddenChips != null && Store.Settings.TopBarHiddenChips.Contains(chip.Key)) chip.Visible = false;
             // Re-layout only when a chip text or visibility changed (layout measures text for every chip).
@@ -487,6 +496,7 @@ namespace StickyPro
                 Store.ActivityChanged -= storeUpdate; Store.TaggedChanged -= storeUpdate; Store.TasksChanged -= storeUpdate; Recorder.Finished -= storeUpdate;
                 factsTimer.Dispose();
                 ProjectStore.ProjectChanged -= projectUpdate;
+                ProjectSync.StatusChanged -= projectUpdate;
                 Awake.Changed -= redraw; WiFi.Changed -= redraw; Overlay.Changed -= redraw;
                 clock.Dispose(); tip.Dispose(); if (logo != null) logo.Dispose();
             }

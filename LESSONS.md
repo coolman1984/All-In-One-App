@@ -36,6 +36,8 @@ Format: what happened -> cause (proven) -> rule.
 
 ## Team and browser workflows
 
+- A sync share can disappear between reading another device's bundle and publishing the local result. Test the handoff with a rename after the pre-merge snapshot. Single-level directory creation and a durable outbox let the exchange return offline without recreating the missing share or losing local changes.
+- A relayed workspace entry carries its originating device and revision. Test an equal-tick tie with two devices and publish the winner again to check that relaying preserves the revision. Use a stale peer to check that a deletion stays deleted.
 - The offline Team fixture failed twice when Windows denied renaming its share under the checkout. The same 50 checks passed with a disposable share under `%TEMP%`. Keep the local test share under the Windows temporary folder so the rename tests exercise the outage and recovery.
 - The old join flow saved membership before posting the signed request. A failed share write could leave the saved profile pointing at a team the PC never joined. Publish successfully first, then commit the local profile. Test both new and previously joined clients with a blocked request.
 - WebView2 input completion can stall past the app request deadline. Bound each keyboard step and stop the remaining sequence on uncertainty. A timeout does not prove the input failed to reach the page.
@@ -46,6 +48,7 @@ Format: what happened -> cause (proven) -> rule.
 
 ## Release checks
 
+- Windows PowerShell passed an empty backup filename to `File.Replace` when the script supplied `$null`. The first install attempt left both existing executables available. Use a named temporary sibling backup and verify the replacement against the packaged hash.
 - Hosted export tests could not open `ChatSlides.pptx` after the branch picked up a NASCA-wrapped template. Compare resource magic in the committed blob as well as the local build. Restoring the existing ZIP template from `main` gives hosted builds a readable PowerPoint resource.
 - The Team page can open from the sidebar and `--page team` even when the local API rejects it. The API uses a separate page list. Verify the actual Team page through a normal entry point before treating the API response as a desktop startup failure.
 

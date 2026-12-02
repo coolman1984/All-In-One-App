@@ -28,6 +28,8 @@ namespace StickyPro
         string renderedProject;
         readonly ComboBox projects, kind;
         readonly Label heading, folder, empty, terminalStatus, fileStatus;
+        readonly Panel scopeLine;
+        readonly Button syncPill;
         readonly TabControl slots;
         readonly ListBox chats, tasks, notes, files;
         readonly Panel chatHost;
@@ -80,8 +82,13 @@ namespace StickyPro
             actionsBar.AccessibleName = "Project actions";
 
             folder = LabelFor("", Ui.Small);
-            folder.Dock = DockStyle.Top;
-            folder.Height = Ui.S(25);
+            folder.Dock = DockStyle.Fill;
+            syncPill = Ui.Btn(ProjectSync.StatusText, delegate { ProjectSync.SyncNow(); });
+            syncPill.Dock = DockStyle.Right;
+            syncPill.Width = Ui.S(193);
+            scopeLine = new Panel { Dock = DockStyle.Top, Height = Ui.S(29) };
+            scopeLine.Controls.Add(folder);
+            scopeLine.Controls.Add(syncPill);
             empty = LabelFor("Select a project or create one to bring its work together.", Ui.Base);
             empty.Dock = DockStyle.Fill;
             empty.TextAlign = ContentAlignment.MiddleCenter;
@@ -147,13 +154,12 @@ namespace StickyPro
             Controls.Add(empty);
             Controls.Add(slots);
             Controls.Add(actionsBar);
-            Controls.Add(folder);
+            Controls.Add(scopeLine);
             Controls.Add(bar);
             Controls.Add(heading);
             ProjectStore.ProjectChanged += ProjectChanged;
-            Store.TasksChanged += RefreshWork;
-            Store.NotesChanged += RefreshWork;
-            AgentStore.Changed += RefreshChats;
+            ProjectSync.LiveChanged += WorkspaceChanged;
+            ProjectSync.StatusChanged += SyncStatusChanged;
             Store.ActivityChanged += InvalidateFiles;
             HandleCreated += delegate { BeginInvoke(new Action(() => { if (!IsDisposed && Visible) RefreshWorkspace(); })); };
             RefreshHeader();
@@ -244,6 +250,39 @@ namespace StickyPro
             catch (InvalidOperationException) { }
         }
 
+        void WorkspaceChanged()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (IsDisposed || !Visible) return;
+                    RefreshChats();
+                    RefreshWork();
+                    InvalidateFiles();
+                }));
+            }
+            catch (InvalidOperationException) { }
+        }
+
+        void SyncStatusChanged()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try { BeginInvoke(new Action(() => { if (!IsDisposed) UpdateSyncPill(renderedLayout); })); }
+            catch (InvalidOperationException) { }
+        }
+
+        void UpdateSyncPill(WorkspaceLayoutSpec layout)
+        {
+            bool show = Store.Settings.SyncEnabled && (layout == null || layout.ShowSyncPill);
+            syncPill.Text = ProjectSync.StatusText;
+            syncPill.AccessibleName = "Sync now. " + syncPill.Text;
+            syncPill.Enabled = ProjectSync.Status != "syncing";
+            syncPill.Visible = show;
+            scopeLine.Visible = show || folder.Text.Length > 0;
+        }
+
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
@@ -260,7 +299,9 @@ namespace StickyPro
         {
             var next = ProjectStore.Active;
             bool change = next == null ? current != null : current == null || next.Id != current.Id;
-            bool scopeChange = change || (next != null && current != null && next.Updated != current.Updated);
+            bool scopeChange = change || (next != null && current != null &&
+                (!string.Equals(next.Folder, current.Folder, StringComparison.OrdinalIgnoreCase) ||
+                    !next.ExtraFolders.SequenceEqual(current.ExtraFolders, StringComparer.OrdinalIgnoreCase)));
             current = next;
             setting = true;
             try
@@ -280,7 +321,6 @@ namespace StickyPro
                 edit.Enabled = kind.Enabled = slots.Visible = current != null;
                 empty.Visible = current == null;
                 folder.Text = current == null ? "" : current.Folder;
-                folder.Visible = folder.Text.Length > 0;
                 if (change) command.Text = current == null ? "" : ProjectStore.TerminalDraft(current);
             }
             finally { setting = false; }
@@ -299,6 +339,7 @@ namespace StickyPro
             foreach (TabPage page in slots.TabPages) page.BackColor = Ui.Bg;
             var definition = customSlug == null ? null : UiReshape.Page(customSlug);
             var layout = definition == null ? UiReshape.LayoutFor(current) : UiReshape.Layout(definition.LayoutId);
+            UpdateSyncPill(layout);
             heading.Text = definition == null ? "Project Hub" : definition.Title;
             undoLayout.Visible = UiReshape.CanUndo;
             var actions = layout != null && !layout.ShowActionBar ? new List<CustomActionDef>() : UiReshape.Actions(current == null ? "" : current.Id);
@@ -313,7 +354,8 @@ namespace StickyPro
             if (!Visible || !IsHandleCreated) return;
             string project = current == null ? "" : current.Id;
             bool changed = project != renderedProject || (renderedLayout == null) != (layout == null) ||
-                (layout != null && renderedLayout != null && (layout.Id != renderedLayout.Id || layout.Updated != renderedLayout.Updated));
+                (layout != null && renderedLayout != null && (layout.Id != renderedLayout.Id || layout.Updated != renderedLayout.Updated ||
+                    Store.Js().Serialize(UiReshape.Canonical(layout)) != Store.Js().Serialize(UiReshape.Canonical(renderedLayout))));
             if (!changed) { slots.Visible = workspaceGrid == null && current != null; empty.Visible = workspaceGrid == null && current == null; return; }
             ReleaseGrid();
             renderedLayout = layout;
@@ -731,9 +773,8 @@ namespace StickyPro
             {
                 Interlocked.Increment(ref fileGeneration);
                 ProjectStore.ProjectChanged -= ProjectChanged;
-                Store.TasksChanged -= RefreshWork;
-                Store.NotesChanged -= RefreshWork;
-                AgentStore.Changed -= RefreshChats;
+                ProjectSync.LiveChanged -= WorkspaceChanged;
+                ProjectSync.StatusChanged -= SyncStatusChanged;
                 Store.ActivityChanged -= InvalidateFiles;
                 ReleaseGrid();
             }

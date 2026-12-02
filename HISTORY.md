@@ -2,10 +2,20 @@
 
 Newest first. One entry per task: date, what was asked, what was done, proof, what is still open.
 
+## 2026-12-02 — Phase 9 Live project updates and workspace sync
+
+- Added a debounced active-folder watcher and project refresh for task, note, agent and Vault changes. Workbench reloads clean files. Changed dirty files keep their edits and show Reload and Diff. Reload saves the outgoing draft before replacing the editor contents.
+- Added opt-in workspace sync through a shared folder or the joined Team share. Devices exchange project profiles, layouts, actions, pages and visual settings. Team bundles use the existing room encryption and device signatures. Incoming changes get a local rollback snapshot, and the durable outbox retries when the share returns.
+- The final source passed the focused customization and sync suite, then all 30 regression suites, including live Office COM and Team security. The project switch median was 1.27 ms and the suite left zero additional Excel processes. Part B covered equal-tick ties, tombstones, interrupted exchange, authenticated Team bundles, the live app merge, clean Workbench reload and draft preservation.
+- The final visual sweep covered Flow Light and Atelier Dark at 1100×700 and 1500×900, with 164 captures and 300 stress page switches. Review found no clipping or contrast defects. The report had zero capture errors and seven sparse sample notices.
+- Staged `build.ps1` output outside the checkout and packaged the same source with `tools/make-dist.ps1`. Both EXEs passed `--selftest`, contained all six resources and expanded FFmpeg to 222,229,504 bytes. Both isolated `--data` launches and `--exit` shutdowns returned 0 with no `error.log`.
+- Verified `dist/All-in-One-portable.zip` and installed its exact executable to the repository root and `%LocalAppData%\Programs\All in One`. The SHA-256 of both installed copies and the ZIP payload was `824134D2087E7492FB989E682850C9D0D7DF4AD196AB1C5E353DFC2CA3917D51`. The repository instance relaunched using its prior data configuration with no new error log bytes. The previous executables and distribution files are in `%LocalAppData%\AllInOne\rollback\phase-9-20261202-155955`.
+
 ## 2026-12-02 — Phase 8 Customization Studio
 
 - Added Customize workspace from Project Hub and Settings. The Studio edits slot order, weights and presets, applies a per-project look, manages custom actions and top-bar chips, and imports or exports validated `.aio-profile.json` bundles.
 - The focused customization fixture passed preset authoring and application, palette and font fallback, chip visibility, profile round-trip and malformed import rejection. The corrected build passed all 30 suites, with a 2.09 ms median project switch and zero additional Excel processes after cleanup. Four Flow Light and Atelier Dark contact sheets at 1100×700 and 1500×900 covered 156 captures. Review found no clipping or contrast defects. The sweep reported zero capture errors and five sparse fixture notices.
+- Hosted Windows checks passed and [PR #12](https://github.com/coolman1984/All-In-One-App/pull/12) merged. Local main fast-forwarded to `333ca49`.
 
 ## 2026-12-02 — Phase 7 Agent layout changes, actions and custom pages
 

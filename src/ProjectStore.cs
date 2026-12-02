@@ -110,6 +110,11 @@ namespace StickyPro
 
         public static bool PendingDrafts { get { lock (gate) return terminalDrafts.Count > 0; } }
 
+        public static List<ProjectProfile> Persisted()
+        {
+            lock (gate) return saved.Select(Copy).ToList();
+        }
+
         public static string TerminalDraft(ProjectProfile profile)
         {
             string value;
@@ -220,6 +225,23 @@ namespace StickyPro
                     if (snapshot.RemoveAll(p => Same(p.Id, id)) == 0) return false;
                     Commit(snapshot);
                     return true;
+                }, TaskScheduler.Default);
+                tail = next;
+                return next;
+            }
+        }
+
+        public static Task ReconcileAsync(Func<List<ProjectProfile>, List<ProjectProfile>> merge)
+        {
+            var initial = LoadAsync();
+            lock (gate)
+            {
+                var next = tail.ContinueWith(previous =>
+                {
+                    initial.GetAwaiter().GetResult();
+                    var current = Persisted();
+                    var updated = merge(current);
+                    if (Store.Js().Serialize(current) != Store.Js().Serialize(updated)) Commit(updated);
                 }, TaskScheduler.Default);
                 tail = next;
                 return next;

@@ -58,6 +58,7 @@ namespace StickyPro
 
             Section(t, "Look");
             Row(t, "Workspace", Ui.Btn("Customize workspace…", delegate { CustomStudio.Open(this, App.I == null ? null : App.I.MainView); }));
+            Row(t, "Workspace sync", Ui.Btn("Sync settings…", delegate { ShowProjectSync(); }));
             theme = new ComboBox(); theme.DropDownStyle = ComboBoxStyle.DropDownList; theme.Items.AddRange(new object[] { "Light", "Dark" });
             theme.SelectedIndex = Store.Settings.Dark ? 1 : 0;
             Row(t, "Color mode", theme);
@@ -381,6 +382,65 @@ namespace StickyPro
             var l = new Label(); l.Text = text; l.Font = Ui.Bold; l.AutoSize = true; l.Margin = new Padding(0, Ui.S(14), 0, Ui.S(6));
             t.Controls.Add(l);
             t.SetColumnSpan(l, 2);
+        }
+
+        void ShowProjectSync()
+        {
+            using (var dialog = CreateProjectSyncSettings()) dialog.ShowDialog(this);
+        }
+
+        internal static Form CreateProjectSyncSettings()
+        {
+            var dialog = new Form { Text = "Workspace sync", StartPosition = FormStartPosition.CenterParent,
+                ClientSize = Ui.S(520, 192), ShowInTaskbar = false, MinimizeBox = false, MaximizeBox = false,
+                BackColor = Ui.Bg, ForeColor = Ui.Text, Font = Ui.Base,
+                FormBorderStyle = FormBorderStyle.FixedDialog, AutoScaleMode = AutoScaleMode.None };
+            var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(Ui.S(16)) };
+            var enable = new CheckBox { Text = "Sync workspace profiles", AutoSize = true, Checked = Store.Settings.SyncEnabled };
+            var hint = new Label { Text = "Leave the folder blank to use your joined Team share.", AutoSize = true };
+            var folder = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Shared sync folder", Text = Store.Settings.SyncFolder };
+            var status = new Label { Text = ProjectSync.StatusText, AutoSize = true };
+            var buttons = MainForm.Bar();
+            var sync = Ui.Btn("Sync now", delegate { ProjectSync.SyncNow(); });
+            var save = Ui.Btn("Save", delegate
+            {
+                Store.Settings.SyncEnabled = enable.Checked;
+                Store.Settings.SyncFolder = folder.Text.Trim();
+                Store.MarkSettings();
+                ProjectSync.Configure();
+                dialog.DialogResult = DialogResult.OK;
+            }, true);
+            var close = Ui.Btn("Close", null);
+            close.DialogResult = DialogResult.Cancel;
+            buttons.Controls.AddRange(new Control[] { save, sync, close });
+            Action refresh = () =>
+            {
+                status.Text = ProjectSync.StatusText;
+                sync.Enabled = Store.Settings.SyncEnabled && ProjectSync.Status != "syncing" &&
+                    enable.Checked && folder.Text.Trim() == (Store.Settings.SyncFolder ?? "");
+            };
+            Action changed = () =>
+            {
+                if (!dialog.IsHandleCreated || dialog.IsDisposed) return;
+                try { dialog.BeginInvoke(new Action(() => { if (!dialog.IsDisposed) refresh(); })); }
+                catch (InvalidOperationException) { }
+            };
+            folder.TextChanged += delegate { refresh(); };
+            enable.CheckedChanged += delegate { refresh(); };
+            body.Controls.Add(enable);
+            body.Controls.Add(hint);
+            body.Controls.Add(folder);
+            body.Controls.Add(status);
+            body.Controls.Add(buttons);
+            dialog.Controls.Add(body);
+            dialog.AcceptButton = save;
+            dialog.CancelButton = close;
+            refresh();
+            Ui.Theme(dialog);
+            Ui.DarkTitle(dialog);
+            ProjectSync.StatusChanged += changed;
+            dialog.Disposed += delegate { ProjectSync.StatusChanged -= changed; };
+            return dialog;
         }
 
         static void Row(TableLayoutPanel t, string label, Control c)

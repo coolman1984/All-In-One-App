@@ -18,6 +18,7 @@ This app runs inside a closed, isolated corporate/factory local intranet behind 
 | Code Workbench and Git review | [CodeWorkbench.cs](../src/CodeWorkbench.cs), [GitDiff.cs](../src/GitDiff.cs) | [Code Workbench](../tools/test-code-workbench.ps1) |
 | Agent layout changes, presets and custom pages | [UiReshape.cs](../src/UiReshape.cs), [ProjectPage.cs](../src/ProjectPage.cs) | [Agent reshape](../tools/test-agent-reshape.ps1) |
 | Visual workspace customization and profile bundles | [CustomStudio.cs](../src/CustomStudio.cs), [Ui.cs](../src/Ui.cs), [TopBar.cs](../src/TopBar.cs) | [Customization and sync](../tools/test-customization-sync.ps1), Part A |
+| Live project updates and workspace sync | [ProjectSync.cs](../src/ProjectSync.cs), [ProjectPage.cs](../src/ProjectPage.cs), [CodeWorkbench.cs](../src/CodeWorkbench.cs) | [Customization and sync](../tools/test-customization-sync.ps1), Part B |
 | Generated chat files | [ChatFiles.cs](../src/ChatFiles.cs) and the bundled PowerPoint template | [Saved work](../tools/test-saved-work.ps1) |
 | Account selection and leader teams | [AgentAccounts.cs](../src/AgentAccounts.cs), [LeaderTeam.cs](../src/LeaderTeam.cs) | [Leader teams](../tools/test-leader-team.ps1) |
 | Terminal launches and history | [Terminal.cs](../src/Terminal.cs), [History.cs](../src/History.cs) | [Saved work](../tools/test-saved-work.ps1), [upgrades](../tools/test-upgrades.ps1) |
@@ -38,6 +39,12 @@ Use temporary fixtures for saved chats, settings, folders and attachments. Run `
 For a UI regression, test the state that triggers it. Restore a saved Split view during startup, shrink Explorer while it is scrolled, or focus an empty chat composer. Benchmark the same fixture and operation before and after a performance change. A row lookup timing measures lookup cost. Whole-app CPU, memory and responsiveness require their own measurements.
 
 The Workbench opens UTF-8 text files and preserves BOM and LF or CRLF on save. Fix a failed save before closing the tab, changing projects or exiting. The Git panel restores the working file from the index and puts the outgoing copy in `data\snapshots\`. A folder without a Git repository uses snapshots captured from files opened in the Workbench during that session.
+
+The active project watcher reloads clean tabs after external file changes. A dirty tab offers **Diff**, which compares the editor contents with disk, and **Reload**, which saves the draft in `data\snapshots\` before loading the file. Keep the project watcher on the background thread and test the editor through its actual window.
+
+Open **Settings → Workspace sync** to enable sync and enter a shared folder. A blank folder uses the joined Team share. **Sync now** runs on demand and enabled sync retries every minute. Workspace sync carries project profiles, layout selections, layouts, custom actions, custom pages and six global look settings. The last editor file, chat, terminal command and local recency stay with their device. Shared-folder bundles are JSON. Team bundles use the existing room encryption and device signatures.
+
+Local sync revisions and retry state live under `data\sync\`. Rollback copies are `data\snapshots\pre-sync-*.json`. A relay preserves the original device and UTC revision. Deletion records expire after 30 days. Run `tools/test-customization-sync.ps1 -Part B` for two isolated devices, a share outage and recovery, Team signature and encryption checks, and real Workbench file changes.
 
 For Documents edit mode, use `tools/test-office-edit.ps1 -AssemblyPath <exe>` to check the released binary on a private desktop with an offscreen editor on a separate UI thread. It checks late window stacking and a busy editor. For a live check, use a disposable Office file and switch between the ribbon, document tabs, sidebar and another app. Record native placement checks and live input checks separately.
 
@@ -65,7 +72,7 @@ and Markdown uses the native preview. System screens can show local machine inve
 disposable copy of an approved fixture folder, never the live `data\` folder. Verify real editing, sign-in and web page
 rendering separately when they are in scope.
 
-The workspace Studio tabs appear as additional captures on each contact sheet. Check them with Flow Light and Atelier Dark at 1100×700 and 1500×900. The Studio itself is captured at 760×650.
+The workspace Studio tabs, sync settings and dirty Workbench banner appear as additional captures on the sample contact sheets. Check them with Flow Light and Atelier Dark at 1100×700 and 1500×900. The Studio itself is captured at 760×650.
 
 ## Merge verified work
 
@@ -80,7 +87,8 @@ After GitHub merges, fetch and fast-forward the local main. Publishing or instal
 1. Stage the source and needed resources in an allowlisted release folder. Include build scripts, tests and their fixtures, documentation, and relevant project skills. Exclude generated test data, app data, logs, recordings and credentials.
 2. Extract the source ZIP into a fresh directory, compare included files with the staged source, and run the full suite there. Confirm the tests load the executable built in that extraction.
 3. Build the release from the verified source. Both release scripts use [bundle-ffmpeg.ps1](../tools/bundle-ffmpeg.ps1) to validate a standalone Windows x64 encoder before compiling. Check all six embedded resources and play a saved recording from the exact release executable on a clean Windows PC.
-4. When updating the main executable, keep the previous build available for rollback. Verify the replacement hash and confirm the project's shortcut points to that executable. Record the release filenames, checks and any real-user scenarios still open in [HISTORY.md](../HISTORY.md).
+4. Keep rollback copies of the existing executables and package outside the checkout. Stage the new executable with `build.ps1 -Out`, verify `--selftest` and decompress the FFmpeg resource to check that it exceeds 50 MB. Start the executable with an isolated `--data` folder, signal `--exit` and check that the process exited with no `error.log`.
+5. Build the portable ZIP and verify the executable inside it against `dist/SHA256.txt`. Repeat the smoke check on the exact packaged binary, install it and compare both destination hashes. Confirm the project's shortcut still points to the repository executable. Record the release filenames, checks and any remaining live scenarios in [HISTORY.md](../HISTORY.md).
 
 ## Plan large changes as a page
 

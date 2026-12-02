@@ -89,6 +89,10 @@ if (-not $Data) {
     $saveProject = $asm.GetType('StickyPro.ProjectStore').GetMethod('SaveAsync').Invoke($null, [object[]]@($project))
     [void]$saveProject.GetAwaiter().GetResult()
     $st.ActiveProjectId = $project.Id
+    $st.SyncEnabled = $true
+    $st.SyncFolder = '\\team-files\workspace-sync'
+    $syncType = $asm.GetType('StickyPro.ProjectSync')
+    [void]$syncType.GetMethod('SetStatus', [Reflection.BindingFlags]'Static,NonPublic').Invoke($null, [object[]]@('offline'))
 }
 # The Accounts page uses demo definitions, so it never runs a real sign-in status command.
 $defs = $asm.GetType('StickyPro.AgentStore').GetProperty('Defs').GetValue($null, $null)
@@ -436,6 +440,39 @@ foreach ($look in $Looks) {
             }
             catch { $errors.Add("$look $size workspace studio: " + $_.Exception.GetBaseException().ToString()) }
             finally { if ($studio) { $studio.Dispose() } }
+        }
+        if (-not $Data) {
+            $syncDialog = $null
+            try {
+                $syncDialog = $asm.GetType('StickyPro.SettingsForm').GetMethod('CreateProjectSyncSettings',
+                    [Reflection.BindingFlags]'Static,NonPublic').Invoke($null, $null)
+                Offscreen $syncDialog
+                Pump 125
+                $file = Join-Path $Out "pages\$look-$size-workspace-sync-settings.png"
+                $bitmap = Shot $syncDialog $file
+                $bitmap.Dispose()
+                Check-Layout $syncDialog "$look $size workspace-sync-settings"
+                $thumbs += @{ File = $file; Name = 'workspace-sync-settings' }
+            }
+            catch { $errors.Add("$look $size sync settings: " + $_.Exception.GetBaseException().ToString()) }
+            finally { if ($syncDialog) { $syncDialog.Dispose() } }
+            try {
+                $form.ShowPage('workbench')
+                Pump 150
+                $workbench = $form.ProjectWorkbench()
+                $source = $asm.GetType('StickyPro.WorkbenchFile').GetMethod('Read').Invoke($null, [object[]]@($md.PSObject.BaseObject))
+                $document = $workbench.GetType().GetMethod('CreateDocument', $private).Invoke($workbench, [object[]]@($source))
+                $document.Editor.Text = @('# Release checklist', '', 'Unsaved checklist edits.') -join [Environment]::NewLine
+                $document.DiskAlert.Visible = $true
+                Pump 125
+                $file = Join-Path $Out "pages\$look-$size-workbench-disk-change.png"
+                $bitmap = Shot $form $file
+                try { Check-Blank $bitmap "$look $size workbench-disk-change" } finally { $bitmap.Dispose() }
+                Check-Layout $form "$look $size workbench-disk-change"
+                $thumbs += @{ File = $file; Name = 'workbench-disk-change' }
+                $document.Editor.Text = $source.Text
+            }
+            catch { $errors.Add("$look $size workbench disk change: " + $_.Exception.GetBaseException().ToString()) }
         }
         # Use actual aspect ratios and label each route so omissions are visible.
         $tw = 400; $th = [int](400 * $h / $w) + 26

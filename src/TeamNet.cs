@@ -170,13 +170,29 @@ namespace StickyPro
         public static void WriteAtomic(string path, string text)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
+            WriteAtomicExisting(path, text);
+        }
+
+        internal static void WriteAtomicExisting(string path, string text)
+        {
+            WriteAtomicCore(path, text, null);
+        }
+
+        internal static void WriteRecoverable(string path, string text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            WriteAtomicCore(path, text, path + ".bak");
+        }
+
+        static void WriteAtomicCore(string path, string text, string backup)
+        {
             string tmp = path + ".tmp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
             File.WriteAllText(tmp, text, new UTF8Encoding(false));
             for (int i = 0; ; i++)
             {
                 try
                 {
-                    if (File.Exists(path)) File.Replace(tmp, path, null, true); else File.Move(tmp, path);
+                    if (File.Exists(path)) File.Replace(tmp, path, backup, true); else File.Move(tmp, path);
                     return;
                 }
                 catch (Exception ex)

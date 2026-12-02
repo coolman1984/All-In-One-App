@@ -50,6 +50,7 @@ namespace StickyPro
             Ui.SetDesignFlags(Store.Settings.Design);
             Ui.ApplyLook();
             Ui.SetNoteFont(Store.Settings.NoteFontName, Store.Settings.NoteFontSize);
+            ProjectSync.Start();
             BuildTray();
             if (Store.MoveError != null) Balloon("Data folder move failed", "Using the original folder. " + Store.MoveError);
             if (Store.Settings.KeepAwake) Awake.Set(true);
@@ -92,8 +93,8 @@ namespace StickyPro
             if (failed.Count > 0)
                 Balloon("Some shortcuts are used by another app", string.Join(", ", failed) + " could not be registered. Change them in Settings.");
 
-            Microsoft.Win32.SystemEvents.SessionEnding += delegate { try { Overlay.Shutdown(); } catch { } try { Snippets.Stop(); } catch { } try { CronEngine.Stop(); } catch { } FlushAll(); try { AgentStore.FlushWrites(); } catch { } try { SqliteVault.Close(); } catch { } };
-            Application.ApplicationExit += delegate { try { CronEngine.Stop(); } catch { } FlushAll(); Snippets.Stop(); try { SqliteVault.Close(); } catch { } };
+            Microsoft.Win32.SystemEvents.SessionEnding += delegate { ProjectSync.Stop(); try { Overlay.Shutdown(); } catch { } try { Snippets.Stop(); } catch { } try { CronEngine.Stop(); } catch { } FlushAll(); try { AgentStore.FlushWrites(); } catch { } try { SqliteVault.Close(); } catch { } };
+            Application.ApplicationExit += delegate { ProjectSync.Stop(); try { CronEngine.Stop(); } catch { } FlushAll(); Snippets.Stop(); try { SqliteVault.Close(); } catch { } };
             Ui.Later(1500, CheckReminders);
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
         }

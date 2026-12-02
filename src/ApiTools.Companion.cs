@@ -19,7 +19,7 @@ namespace StickyPro
     {
         static void AddProjectTools(List<Dictionary<string, object>> tools)
         {
-            tools.Add(T("project_list", "List projects", "Return saved and discovered projects and the active project ID.", true, new string[0]));
+            tools.Add(T("project_list", "List projects", "Return saved and discovered projects, the active project ID and workspace sync status.", true, new string[0]));
             tools.Add(T("project_switch", "Switch project", "Select a known project by ID and restore its workspace.", false,
                 new[] { "id|string|Project ID" }, "id"));
             tools.Add(T("project_save", "Save project", "Create or update a project. Omitted fields on an existing profile stay as saved.", false,
@@ -81,7 +81,7 @@ namespace StickyPro
             if (tool == "project_list")
             {
                 ProjectStore.DiscoverAsync().GetAwaiter().GetResult();
-                return J(new { active_project_id = Store.Settings.ActiveProjectId, projects = ProjectStore.All() });
+                return J(new { active_project_id = Store.Settings.ActiveProjectId, projects = ProjectStore.All(), sync_status = ProjectSync.Status });
             }
             string id = S(args, "id").Trim();
             if (tool == "project_switch")
