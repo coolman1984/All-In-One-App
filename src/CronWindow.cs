@@ -13,7 +13,7 @@ namespace StickyPro
         readonly TextBox details = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
         readonly Timer refresh = new Timer { Interval = 1500 };
         readonly Label message = new Label { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
-        readonly Button edit, toggle, run, retry, remove;
+        readonly Button edit, toggle, dryRun, run, retry, remove;
         string snapshot;
         bool checking;
 
@@ -40,10 +40,11 @@ namespace StickyPro
             actions.Controls.Add(Ui.Btn("New job", delegate { EditJob(null); }, true));
             edit = Ui.Btn("Edit", delegate { EditSelected(); });
             toggle = Ui.Btn("Disable", delegate { ChangeSelected("toggle"); });
+            dryRun = Ui.Btn("Dry run", delegate { DryRunSelected(); });
             run = Ui.Btn("Run now", delegate { RunSelected("run_now"); });
             retry = Ui.Btn("Retry", delegate { RunSelected("retry"); });
             remove = Ui.Btn("Delete", delegate { ChangeSelected("delete"); });
-            foreach (var button in new[] { edit, toggle, run, retry, remove }) actions.Controls.Add(button);
+            foreach (var button in new[] { edit, toggle, dryRun, run, retry, remove }) actions.Controls.Add(button);
 
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(Ui.S(12)), ColumnCount = 1, RowCount = 4 };
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -104,7 +105,7 @@ namespace StickyPro
             var job = Selected();
             bool selected = job != null;
             bool available = selected && !checking && job.run_status != "queued" && job.run_status != "running";
-            edit.Enabled = toggle.Enabled = run.Enabled = remove.Enabled = available;
+            edit.Enabled = toggle.Enabled = dryRun.Enabled = run.Enabled = remove.Enabled = available;
             retry.Enabled = available && (job.run_status == "failed" || job.run_status == "interrupted");
             toggle.Text = selected && !job.enabled ? "Enable" : "Disable";
             if (!selected) { details.Text = "Choose a job to see its last result, or select New job to schedule one."; return; }
@@ -115,6 +116,25 @@ namespace StickyPro
             string time = DateTime.TryParse(job.run_finished_utc, null, System.Globalization.DateTimeStyles.RoundtripKind, out finished)
                 ? finished.ToLocalTime().ToString("g") : "";
             details.Text = string.Join("\r\n\r\n", new[] { action.Trim(), time, result }.Where(v => !string.IsNullOrWhiteSpace(v)));
+        }
+
+        async void DryRunSelected()
+        {
+            var job = Selected();
+            if (job == null) return;
+            checking = true;
+            ShowDetails();
+            try
+            {
+                var result = await System.Threading.Tasks.Task.Run(() => CronEngine.Manage("dry_run", id: job.id));
+                if (!IsDisposed)
+                {
+                    details.Text = Convert.ToString(result["summary"]);
+                    message.Text = true.Equals(result["ready"]) ? "Dry run complete (no side effects)." : "Dry run found issues — see details above.";
+                }
+            }
+            catch (Exception ex) { if (!IsDisposed) message.Text = ex.Message; }
+            finally { checking = false; if (!IsDisposed) { edit.Enabled = toggle.Enabled = dryRun.Enabled = run.Enabled = remove.Enabled = Selected() != null; } }
         }
 
         async void RunSelected(string action)

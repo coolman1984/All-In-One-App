@@ -1,10 +1,10 @@
 # All in One project instructions
 
-## Reply style
+## Reply style (owner's rule, updated 2026-11-30)
 
-- Keep replies very short and use simple English. Give the answer first.
-- Include only details needed to understand the outcome, evidence, or remaining work.
-- Group details under short headings or bullets when that makes the logic easier to follow.
+- Answer **ONLY in Egyptian Arabic** (very short, simple, logical, and clear).
+- When details are needed, keep them **concise, full of meaning, and easy to understand** — still strictly in **Egyptian Arabic** (keep only file names, paths, commands, or code identifiers in English as needed).
+- Always organize and categorize the reply with clear headings or bullets and clear logic — include only what is needed to understand the outcome, evidence, or remaining work.
 
 ## Closed corporate network & open automation (owner's rule, 2026-11-21)
 

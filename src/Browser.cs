@@ -137,23 +137,38 @@ namespace StickyPro
         }
 
         string engine = "";
+        bool started, suppressSaveTabs;
         string StatusLine() { return "Edge engine " + engine + (Store.Settings.BrowserAutomation ? "   ·   automation port " + AutomationPort + " (this PC only)" : "") + (active != null && active.View.CoreWebView2 != null && Math.Abs(active.View.ZoomFactor - 1) > 0.01 ? "   ·   zoom " + Math.Round(active.View.ZoomFactor * 100) + "%" : ""); }
         static string Home { get { return string.IsNullOrWhiteSpace(Store.Settings.BrowserHome) ? "https://www.google.com" : Store.Settings.BrowserHome; } }
 
         void OnMeta() { if (IsDisposed) return; if (InvokeRequired) { BeginInvoke((Action)OnMeta); return; } UpdateFav(); }
 
+        bool EnsureStarted(bool addHomeIfEmpty)
+        {
+            if (started) return engine.Length > 0;
+            started = true;
+            string runtime = WebViewHost.Runtime();
+            if (runtime == null) { ShowProblem(WebViewHost.Error); return false; }
+            engine = runtime;
+            status.Text = StatusLine();
+            var restore = Store.Settings.BrowserTabs.Where(u => !string.IsNullOrWhiteSpace(u)).ToList();
+            if (restore.Count == 0 && addHomeIfEmpty) restore.Add(Home);
+            if (restore.Count > 0)
+            {
+                suppressSaveTabs = true;
+                try { foreach (var u in restore) AddTab(u, false); }
+                finally { suppressSaveTabs = false; }
+                Activate(tabs[Math.Max(0, Math.Min(tabs.Count - 1, Store.Settings.BrowserActive))]);
+                SaveTabs();
+            }
+            return true;
+        }
+
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
             if (!Visible || tabs.Count > 0) return;
-            string runtime = WebViewHost.Runtime();
-            if (runtime == null) { ShowProblem(WebViewHost.Error); return; }
-            engine = runtime;
-            status.Text = StatusLine();
-            var restore = Store.Settings.BrowserTabs.Where(u => !string.IsNullOrWhiteSpace(u)).ToList();
-            if (restore.Count == 0) restore.Add(Home);
-            foreach (var u in restore) AddTab(u, false);
-            Activate(tabs[Math.Max(0, Math.Min(tabs.Count - 1, Store.Settings.BrowserActive))]);
+            EnsureStarted(true);
         }
 
         void ShowProblem(string text)
@@ -184,9 +199,15 @@ namespace StickyPro
         // ---------- tabs ----------
         Task<CoreWebView2Environment> Env()
         {
-            if (env == null)
+            if (env == null || env.IsFaulted || env.IsCanceled)
             {
-                var options = new CoreWebView2EnvironmentOptions(Store.Settings.BrowserAutomation ? "--remote-debugging-port=" + AutomationPort + " --remote-allow-origins=http://localhost:" + AutomationPort : null);
+                WebViewHost.Runtime();
+                // Company intranet portals (Knox mail) still serve frames over plain http. Chrome keeps such a page on http,
+                // but WebView2 could upgrade it to https and then block the http mail frame as mixed content: a blank page.
+                // So: never auto-upgrade http, and let an https page show its http frames.
+                string args = "--allow-running-insecure-content --disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnabled,HttpsFirstModeV2ForEngagedSites";
+                if (Store.Settings.BrowserAutomation) args += " --remote-debugging-port=" + AutomationPort + " --remote-allow-origins=http://localhost:" + AutomationPort;
+                var options = new CoreWebView2EnvironmentOptions(args);
                 string profile = Path.Combine(Store.Dir, "browser", "profile");
                 Directory.CreateDirectory(profile);
                 env = CoreWebView2Environment.CreateAsync(null, profile, options);
@@ -196,6 +217,7 @@ namespace StickyPro
 
         void AddTab(string url, bool activate)
         {
+            if (!started) { if (!EnsureStarted(false)) return; }
             var t = new Tab { Url = url ?? "" };
             t.View = new WebView2 { Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = Ui.Card };
             host.Controls.Add(t.View);
@@ -222,7 +244,7 @@ namespace StickyPro
             try
             {
                 var e = await Env();
-                if (t.View.IsDisposed) return;
+                if (IsDisposed || t.View.IsDisposed) return;
                 await t.View.EnsureCoreWebView2Async(e);
                 var core = t.View.CoreWebView2;
                 if (IsDisposed || t.View.IsDisposed || core == null) return;
@@ -230,15 +252,17 @@ namespace StickyPro
                 core.Settings.AreDevToolsEnabled = true;
                 core.Settings.IsStatusBarEnabled = true;
                 AutoAttach(t, core);
-                core.DocumentTitleChanged += delegate { t.Name = core.DocumentTitle; ShowTitle(t); Remember(t); };
-                core.SourceChanged += delegate { t.Url = core.Source; if (t == active) { if (!address.Focused) address.Text = t.Url; UpdateFav(); } SaveTabs(); };
-                core.NewWindowRequested += (s, a) => { a.Handled = true; AddTab(a.Uri, true); };
+                core.DocumentTitleChanged += delegate { if (IsDisposed || t.View.IsDisposed) return; t.Name = core.DocumentTitle; ShowTitle(t); Remember(t); };
+                core.SourceChanged += delegate { if (IsDisposed || t.View.IsDisposed) return; t.Url = core.Source; if (t == active) { if (!address.Focused) address.Text = t.Url; UpdateFav(); } SaveTabs(); };
+                core.NewWindowRequested += (s, a) => { if (IsDisposed) return; a.Handled = true; AddTab(a.Uri, true); };
                 core.DownloadStarting += (s, a) =>
                 {
+                    if (IsDisposed) return;
                     var op = a.DownloadOperation; string file = a.ResultFilePath;
                     status.Text = "Downloading " + Path.GetFileName(file) + "...";
                     op.StateChanged += delegate
                     {
+                        if (IsDisposed) return;
                         if (op.State == CoreWebView2DownloadState.Completed)
                         {
                             status.Text = "Downloaded: " + file + "   (More > Downloads)";
@@ -249,6 +273,7 @@ namespace StickyPro
                 };
                 core.NavigationCompleted += (s, a) =>
                 {
+                    if (IsDisposed || t.View.IsDisposed) return;
                     if (!a.IsSuccess)
                     {
                         var err = a.WebErrorStatus;
@@ -267,7 +292,7 @@ namespace StickyPro
             catch (Exception ex)
             {
                 App.Log("Browser: " + ex);
-                if (t == active) ShowProblem("The browser could not start: " + ex.Message);
+                if (t == active && !IsDisposed) ShowProblem("The browser could not start: " + ex.Message);
             }
         }
 
@@ -295,6 +320,7 @@ namespace StickyPro
 
         void ShowTitle(Tab t)
         {
+            if (t == null || t.Title == null || t.Title.IsDisposed) return;
             string name = string.IsNullOrWhiteSpace(t.Name) ? t.Url : t.Name;
             t.Title.Text = name.Length > 26 ? name.Substring(0, 25) + "…" : name;
             tips.SetToolTip(t.Title, name + "\n" + t.Url);
@@ -302,6 +328,7 @@ namespace StickyPro
 
         void SaveTabs()
         {
+            if (suppressSaveTabs) return;
             Store.Settings.BrowserTabs = tabs.Select(x => x.Url).Where(u => !string.IsNullOrEmpty(u)).ToList();
             Store.MarkSettings();
         }
@@ -313,8 +340,23 @@ namespace StickyPro
             if (text.Length == 0) return Home;
             if (Regex.IsMatch(text, "^(https?|file|about|edge|data):", RegexOptions.IgnoreCase)) return text;
             if (Regex.IsMatch(text, @"^[a-zA-Z]:\\")) return new Uri(text).AbsoluteUri;
-            if (!text.Contains(" ") && (text.Contains(".") || text.StartsWith("localhost"))) return (text.StartsWith("localhost") ? "http://" : "https://") + text;
+            if (!text.Contains(" ") && (text.Contains(".") || text.StartsWith("localhost"))) return SchemeFor(text) + text;
             return "https://www.google.com/search?q=" + Uri.EscapeDataString(text);
+        }
+
+        // Scheme for an address typed without one. Reuse the scheme this site last loaded with (an intranet portal
+        // that only works over http stays on http, like Chrome); local names and IP addresses get http; else https.
+        static string SchemeFor(string text)
+        {
+            string host = text.Split('/', '?', '#')[0].Split(':')[0].ToLowerInvariant();
+            if (host == "localhost" || !host.Contains(".") || Regex.IsMatch(host, @"^\d{1,3}(\.\d{1,3}){3}$")) return "http://";
+            try
+            {
+                var last = MetaStore.All("web").Where(m => Site(m.Id) == host).OrderByDescending(m => m.Used).FirstOrDefault();
+                if (last != null && last.Id.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) return "http://";
+            }
+            catch { }
+            return "https://";
         }
 
         public string ActiveUrl { get { return active != null ? active.Url : ""; } }
@@ -416,8 +458,20 @@ namespace StickyPro
             if (active.View.CanFocus) active.View.Focus();
         }
 
-        // Another page of the app asks to show a web address here (new tab).
-        public void Open(string url) { if (tabs.Count == 0) { Store.Settings.BrowserTabs = new List<string> { url }; return; } AddTab(url, true); }
+        // Another page of the app asks to show a web address here (new tab) without wiping saved tabs if Browser hasn't opened yet.
+        public void Open(string url)
+        {
+            if (tabs.Count == 0 && !started)
+            {
+                var list = Store.Settings.BrowserTabs.Where(u => !string.IsNullOrWhiteSpace(u)).ToList();
+                list.Add(url);
+                Store.Settings.BrowserTabs = list;
+                Store.Settings.BrowserActive = list.Count - 1;
+                Store.MarkSettings();
+                return;
+            }
+            AddTab(url, true);
+        }
 
         void Nav(string what)
         {
@@ -628,7 +682,7 @@ namespace StickyPro
             return q >= 0 ? uri.Substring(0, q) : uri;
         }
 
-        static string Site(string url) { try { var u = new Uri(url); return u.Scheme.StartsWith("http") ? u.Host.ToLowerInvariant() : ""; } catch { return ""; } }
+        static new string Site(string url) { try { var u = new Uri(url); return u.Scheme.StartsWith("http") ? u.Host.ToLowerInvariant() : ""; } catch { return ""; } }
 
         void Zoom(double step)
         {

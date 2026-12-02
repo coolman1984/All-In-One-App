@@ -16,18 +16,110 @@ namespace StickyPro
         static string OutDir { get { string d = Path.Combine(Path.GetTempPath(), "AllInOne-mail"); Directory.CreateDirectory(d); return d; } }
 
         public static string EmlToHtml(string path) { return EmlToHtmlFrom(path, path); }
-        static string EmlToHtmlFrom(string path, string source)
+        static string EmlToHtmlFrom(string path, string source) { return BytesToHtml(File.ReadAllBytes(path), source); }
+
+        // All headers of a MIME header block, decoded (=?utf-8?B?...?= words).
+        public static Dictionary<string, string> Headers(string head)
         {
-            var root = Part.Parse(File.ReadAllBytes(path));
+            var p = Part.Parse(Encoding.GetEncoding(28591).GetBytes(head + "\r\n\r\n"));
+            return p.AllHeaders();
+        }
+
+        // Parse raw MIME bytes into a clean structured dictionary (headers + plain text + extracted attachments).
+        public static Dictionary<string, object> ParseToDict(byte[] bytes, string source, int maxChars)
+        {
+            if (maxChars <= 0) maxChars = 20000;
+            var root = Part.Parse(bytes);
+            var all = root.Flatten().ToList();
+            var textPart = all.FirstOrDefault(p => p.Type == "text/plain" && !p.IsAttachment);
+            var htmlPart = all.FirstOrDefault(p => p.Type == "text/html" && !p.IsAttachment);
+            string bodyText = textPart != null ? textPart.Text() : "";
+            if (string.IsNullOrWhiteSpace(bodyText) && htmlPart != null)
+            {
+                string h = htmlPart.Text();
+                h = Regex.Replace(h, @"(?is)<(script|style)[^>]*>.*?</\1>", " ");
+                h = Regex.Replace(h, @"(?i)<br\s*/?>|</p>|</div>|</tr>|</li>", "\n");
+                h = Regex.Replace(h, @"<[^>]+>", " ");
+                h = WebUtility.HtmlDecode(h);
+                h = Regex.Replace(h, @"[ \t]+", " ");
+                h = Regex.Replace(h, @"\r?\n(\s*\r?\n){2,}", "\n\n").Trim();
+                bodyText = h;
+            }
+            bool truncated = bodyText.Length > maxChars;
+            if (truncated) bodyText = bodyText.Substring(0, maxChars) + "\n...[truncated]";
+
+            var attachments = new List<Dictionary<string, object>>();
+            string attDir = Path.Combine(OutDir, "att", Math.Abs((source ?? "mail").ToLowerInvariant().GetHashCode()).ToString("x"));
+            foreach (var p in all.Where(p => p.IsAttachment))
+            {
+                string name = p.FileName ?? "attachment";
+                string saved = "";
+                int size = 0;
+                try
+                {
+                    var data = p.Data();
+                    size = data != null ? data.Length : 0;
+                    Directory.CreateDirectory(attDir);
+                    string safe = Regex.Replace(name, @"[\\/:*?""<>|]", "_");
+                    saved = Path.Combine(attDir, safe);
+                    File.WriteAllBytes(saved, data);
+                }
+                catch { }
+                attachments.Add(new Dictionary<string, object>
+                {
+                    { "name", name },
+                    { "path", saved },
+                    { "bytes", size }
+                });
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "path", source ?? "" },
+                { "subject", root.Header("Subject") },
+                { "from", root.Header("From") },
+                { "to", root.Header("To") },
+                { "cc", root.Header("Cc") },
+                { "date", root.Header("Date") },
+                { "body", bodyText },
+                { "truncated", truncated },
+                { "attachments", attachments }
+            };
+        }
+
+        // Attachments are written next to the page (%TEMP%\AllInOne-mail\att\...) so the page can link to them.
+        public static string BytesToHtml(byte[] bytes, string source, Func<bool> cancelled = null)
+        {
+            var root = Part.Parse(bytes);
+            if (cancelled != null && cancelled()) return null;
             var all = root.Flatten().ToList();
             var html = all.FirstOrDefault(p => p.Type == "text/html" && !p.IsAttachment);
             var text = all.FirstOrDefault(p => p.Type == "text/plain" && !p.IsAttachment);
             string body = html != null ? html.Text() : text != null ? "<pre style='white-space:pre-wrap;font:14px Segoe UI'>" + WebUtility.HtmlEncode(text.Text()) + "</pre>" : "<p>(no text)</p>";
             // inline pictures (cid:) become data addresses
             foreach (var p in all.Where(p => p.ContentId != null && p.Type.StartsWith("image/")))
+            {
+                if (cancelled != null && cancelled()) return null;
                 body = body.Replace("cid:" + p.ContentId, "data:" + p.Type + ";base64," + Convert.ToBase64String(p.Data()));
-            var files = all.Where(p => p.IsAttachment).Select(p => p.FileName ?? "attachment").ToList();
-            return Write(source, root.Header("Subject"), root.Header("From"), root.Header("To"), root.Header("Cc"), root.Header("Date"), files, body);
+            }
+            var files = new List<string>(); var links = new List<string>();
+            string attDir = Path.Combine(OutDir, "att", Math.Abs(source.ToLowerInvariant().GetHashCode()).ToString("x"));
+            foreach (var p in all.Where(p => p.IsAttachment))
+            {
+                if (cancelled != null && cancelled()) return null;
+                string name = p.FileName ?? "attachment";
+                files.Add(name);
+                try
+                {
+                    Directory.CreateDirectory(attDir);
+                    string safe = Regex.Replace(name, @"[\\/:*?""<>|]", "_");
+                    string target = Path.Combine(attDir, safe);
+                    File.WriteAllBytes(target, p.Data());
+                    links.Add(new Uri(target).AbsoluteUri);
+                }
+                catch { links.Add(null); }
+            }
+            return Write(source, root.Header("Subject"), root.Header("From"), root.Header("To"), root.Header("Cc"), root.Header("Date"), files, body, links);
         }
 
         // True when a company DRM (NASCA) wraps the file: only an authorized app (Office) can read what is inside.
@@ -41,10 +133,8 @@ namespace StickyPro
         // (authorized, hidden, read only, never saved) as Latin-1 text, which gives the original bytes back; then parsed here.
         public static string MysingleToHtml(string path)
         {
-            byte[] bytes = IsDrm(path) ? ReadThroughWord(path) : File.ReadAllBytes(path);
-            string tmp = Path.Combine(OutDir, Path.GetFileNameWithoutExtension(path) + ".eml");
-            File.WriteAllBytes(tmp, bytes);
-            try { return EmlToHtmlFrom(tmp, path); } finally { try { File.Delete(tmp); } catch { } }
+            string header;
+            return BytesToHtml(MailBox.TryReadPlain(path, true, out header) ?? ReadThroughWord(path), path);
         }
 
         static byte[] ReadThroughWord(string path)
@@ -65,8 +155,7 @@ namespace StickyPro
                 doc = docs.GetType().InvokeMember("Open", BindingFlags.InvokeMethod, null, docs,
                     new object[] { copy, false, true, false, missing, missing, missing, missing, missing, 4, 28591 });
                 string text = Get(Get(doc, "Content"), "Text") as string ?? "";
-                text = text.Replace("\r", "\r\n");   // Word keeps paragraphs as CR
-                return Encoding.GetEncoding(28591).GetBytes(text);
+                return Encoding.GetEncoding(28591).GetBytes(WordLines(text));
             }
             finally
             {
@@ -75,6 +164,8 @@ namespace StickyPro
                 try { File.Delete(copy); } catch { }
             }
         }
+        // Word returns line ends as CR (paragraphs) or CR LF depending on the file: make them all CR LF, never doubled.
+        public static string WordLines(string text) { return text.Replace("\r\n", "\r").Replace("\n", "\r").Replace("\r", "\r\n"); }
         static void Set(object o, string name, object v) { o.GetType().InvokeMember(name, BindingFlags.SetProperty, null, o, new[] { v }); }
 
         public static string MsgToHtml(string path)
@@ -102,21 +193,32 @@ namespace StickyPro
         static object Get(object o, string name) { return o.GetType().InvokeMember(name, BindingFlags.GetProperty, null, o, null); }
         static object Call(object o, string name, params object[] args) { return o.GetType().InvokeMember(name, BindingFlags.InvokeMethod, null, o, args); }
 
-        static string Write(string source, string subject, string from, string to, string cc, string date, List<string> files, string body)
+        static string Write(string source, string subject, string from, string to, string cc, string date, List<string> files, string body, List<string> links = null)
         {
             Func<string, string> e = s => WebUtility.HtmlEncode(s ?? "");
             var sb = new StringBuilder();
             sb.Append("<!doctype html><html><head><meta charset='utf-8'><title>").Append(e(subject)).Append("</title><style>")
               .Append("body{margin:0;font:14px 'Segoe UI',sans-serif;color:#1d1d20;background:#f4f4f6}")
               .Append(".h{background:#fff;border-bottom:1px solid #e3e3e7;padding:18px 28px}.h h1{font-size:20px;margin:0 0 10px}")
-              .Append(".h td{padding:2px 12px 2px 0;vertical-align:top}.h td:first-child{color:#6c6c75}.att{margin-top:8px;color:#6c6c75}")
+              .Append(".h td{padding:2px 12px 2px 0;vertical-align:top}.h td:first-child{color:#6c6c75}.att{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}")
+              .Append(".chip{display:inline-block;padding:5px 10px;border:1px solid #d9d9df;border-radius:6px;color:#1d1d20;text-decoration:none;font-size:13px;background:#fafafb}.chip:hover{border-color:#3b6ef5;color:#3b6ef5}")
               .Append(".b{background:#fff;margin:16px 28px;padding:20px;border-radius:10px;border:1px solid #e3e3e7}")
-              .Append("@media (prefers-color-scheme:dark){body{background:#121214;color:#eee}.h,.b{background:#1c1c20;border-color:#2b2b31}}")
+              .Append("@media (prefers-color-scheme:dark){body{background:#121214;color:#eee}.h,.b{background:#1c1c20;border-color:#2b2b31}.chip{background:#232328;color:#eee;border-color:#3a3a42}}")
               .Append("</style></head><body><div class='h'><h1>").Append(e(subject)).Append("</h1><table>");
             foreach (var row in new[] { new[] { "From", from }, new[] { "To", to }, new[] { "Cc", cc }, new[] { "Date", date } })
                 if (!string.IsNullOrWhiteSpace(row[1])) sb.Append("<tr><td>").Append(row[0]).Append("</td><td>").Append(e(row[1])).Append("</td></tr>");
             sb.Append("</table>");
-            if (files.Count > 0) sb.Append("<div class='att'>Attachments: ").Append(e(string.Join(", ", files))).Append("</div>");
+            if (files.Count > 0)
+            {
+                sb.Append("<div class='att'>");
+                for (int i = 0; i < files.Count; i++)
+                {
+                    string link = links != null && i < links.Count ? links[i] : null;
+                    if (link != null) sb.Append("<a class='chip' href='").Append(e(link)).Append("'>&#128206; ").Append(e(files[i])).Append("</a>");
+                    else sb.Append("<span class='chip'>&#128206; ").Append(e(files[i])).Append("</span>");
+                }
+                sb.Append("</div>");
+            }
             sb.Append("</div><div class='b'>").Append(body).Append("</div></body></html>");
             string name = Regex.Replace(Path.GetFileNameWithoutExtension(source), "[^\\w\\- ]", "_");
             string outFile = Path.Combine(OutDir, name + "-" + Math.Abs(source.ToLowerInvariant().GetHashCode()).ToString("x") + ".html");
@@ -131,6 +233,7 @@ namespace StickyPro
             byte[] raw;
             readonly List<Part> children = new List<Part>();
             public string Header(string name) { string v; return headers.TryGetValue(name, out v) ? Decode(v) : ""; }
+            public Dictionary<string, string> AllHeaders() { var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); foreach (var kv in headers) d[kv.Key] = Decode(kv.Value); return d; }
             string Raw(string name) { string v; return headers.TryGetValue(name, out v) ? v : ""; }
             public string Type { get { var t = Raw("Content-Type").Split(';')[0].Trim().ToLowerInvariant(); return t.Length == 0 ? "text/plain" : t; } }
             string Param(string header, string key) { var m = Regex.Match(Raw(header), key + @"\*?=""?([^"";]+)""?", RegexOptions.IgnoreCase); return m.Success ? Decode(m.Groups[1].Value.Trim()) : null; }
@@ -171,9 +274,17 @@ namespace StickyPro
             public byte[] Data()
             {
                 string enc = Raw("Content-Transfer-Encoding").Trim().ToLowerInvariant();
-                string s = Encoding.GetEncoding(28591).GetString(raw);
-                if (enc == "base64") { try { return Convert.FromBase64String(Regex.Replace(s, @"[^A-Za-z0-9+/=]", "")); } catch { return raw; } }
-                if (enc == "quoted-printable") return QP(s);
+                if (enc == "base64")
+                {
+                    string text = Encoding.GetEncoding(28591).GetString(raw);
+                    try { return Convert.FromBase64String(text); }
+                    catch (FormatException)
+                    {
+                        try { return Convert.FromBase64String(Regex.Replace(text, @"[^A-Za-z0-9+/=]", "")); }
+                        catch (FormatException) { return raw; }
+                    }
+                }
+                if (enc == "quoted-printable") return QP(Encoding.GetEncoding(28591).GetString(raw));
                 return raw;
             }
 

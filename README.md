@@ -45,6 +45,7 @@ Ctrl+Shift+V paste plain, Ctrl+ +/- zoom, Ctrl+N new, Ctrl+W close, Ctrl+D delet
 
 ## Features
 - Documents: preview Office and PDF files in tabs. Edit mode opens Excel, Word or PowerPoint in the document pane. The app toolbar, sidebar and document tabs stay available during editing.
+- Mail: browse mail saved by Knox Desktop, search cached headers and open messages with their attachments. Select a message to open it even while its header is pending. Protected mail opens through Word COM.
 - Notes: 8 colors, rich text, images, links, keep on top, reminders (the note pops up and flashes), tags, archive, Arabic RTL.
 - Prompts: categories, tags, favorites, {{blanks}} filled when used, snippet codes (type `;sig` anywhere to insert the text),
   version history with restore, import/export.

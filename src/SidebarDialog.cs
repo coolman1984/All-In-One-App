@@ -23,16 +23,64 @@ namespace StickyPro
     {
         public static readonly string[] Groups = { "General", "Tools", "System" };
 
+        // Workspace modes: quick non-destructive sidebar views (NavHidden stays intact).
+        public static readonly string[][] WorkspaceModes =
+        {
+            new[] { "all", "All pages", "All" },
+            new[] { "daily", "Daily work", "Daily" },
+            new[] { "dev", "AI & Dev", "Dev" },
+            new[] { "files", "Files & docs", "Files" }
+        };
+
+        static readonly HashSet<string> DailyPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "dashboard", "tasks", "notes", "documents", "browser", "explorer", "clips" };
+        static readonly HashSet<string> DevPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "dashboard", "agents", "terminals", "markdown", "prompts", "accounts", "browser", "explorer" };
+        static readonly HashSet<string> FilesPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "dashboard", "explorer", "documents", "markdown", "activity", "tagged", "snip", "chrome" };
+
+        public static string NormalizeWorkspace(string mode)
+        {
+            string m = (mode ?? "").Trim().ToLowerInvariant();
+            if (m == "daily" || m == "dev" || m == "files") return m;
+            return "all";
+        }
+
+        public static string WorkspaceLabel(string mode, bool shortName = false)
+        {
+            string m = NormalizeWorkspace(mode);
+            foreach (var row in WorkspaceModes)
+                if (row[0] == m) return shortName ? row[2] : row[1];
+            return shortName ? "All" : "All pages";
+        }
+
+        public static bool InWorkspace(string mode, string pageKey)
+        {
+            string m = NormalizeWorkspace(mode);
+            if (m == "all" || string.IsNullOrEmpty(pageKey)) return true;
+            if (m == "daily") return DailyPages.Contains(pageKey);
+            if (m == "dev") return DevPages.Contains(pageKey);
+            if (m == "files") return FilesPages.Contains(pageKey);
+            return true;
+        }
+
         // Pages in display order: Favorites first, then each group in your order.
         public static List<KeyValuePair<string, List<MainForm.NavPage>>> Layout(List<MainForm.NavPage> pages, NavState st, bool includeHidden)
         {
+            return Layout(pages, st, includeHidden, "all");
+        }
+
+        public static List<KeyValuePair<string, List<MainForm.NavPage>>> Layout(List<MainForm.NavPage> pages, NavState st, bool includeHidden, string workspaceMode)
+        {
+            string ws = includeHidden ? "all" : NormalizeWorkspace(workspaceMode);
+            Func<MainForm.NavPage, bool> show = p => includeHidden || (!st.Hidden.Contains(p.Key) && InWorkspace(ws, p.Key));
             Func<MainForm.NavPage, int> rank = p => { int i = st.Order.IndexOf(p.Key); return i >= 0 ? i : 1000 + pages.IndexOf(p); };
             var groups = new List<KeyValuePair<string, List<MainForm.NavPage>>>();
-            var fav = st.Fav.Select(k => pages.FirstOrDefault(p => p.Key == k)).Where(p => p != null && (includeHidden || !st.Hidden.Contains(p.Key))).ToList();
+            var fav = st.Fav.Select(k => pages.FirstOrDefault(p => p.Key == k)).Where(p => p != null && show(p)).ToList();
             if (fav.Count > 0) groups.Add(new KeyValuePair<string, List<MainForm.NavPage>>("Favorites", fav));
             foreach (var g in Groups)
             {
-                var list = pages.Where(p => p.Group == g && !fav.Contains(p) && (includeHidden || !st.Hidden.Contains(p.Key))).OrderBy(rank).ToList();
+                var list = pages.Where(p => p.Group == g && !fav.Contains(p) && show(p)).OrderBy(rank).ToList();
                 if (list.Count > 0) groups.Add(new KeyValuePair<string, List<MainForm.NavPage>>(g, list));
             }
             return groups;

@@ -88,11 +88,14 @@ namespace StickyPro
                 string me = Application.ExecutablePath;
                 if (IsInstalledCopy) { Shortcuts(); Register(); return false; }
                 Directory.CreateDirectory(InstallDir);
-                // An older installed copy may be running: ask it to save and exit first.
-                if (File.Exists(InstalledExe))
+                // An older copy may be running (including elevated, where MainModule throws Win32Exception): ask it to save and exit first.
+                int myPid = Process.GetCurrentProcess().Id;
+                var running = Process.GetProcessesByName("AllInOne").Where(p => p.Id != myPid).ToList();
+                if (running.Count > 0)
                 {
-                    var running = Process.GetProcessesByName("AllInOne").Where(p => { try { return Same(p.MainModule.FileName, InstalledExe); } catch { return false; } }).ToList();
-                    foreach (var p in running) { try { Process.Start(new ProcessStartInfo(InstalledExe, "--exit") { UseShellExecute = false, CreateNoWindow = true }).WaitForExit(5000); p.WaitForExit(10000); } catch { } }
+                    try { using (var ev = EventWaitHandle.OpenExisting("StickyNotesPro_Exit_v1")) ev.Set(); } catch { }
+                    if (File.Exists(InstalledExe)) try { Process.Start(new ProcessStartInfo(InstalledExe, "--exit") { UseShellExecute = false, CreateNoWindow = true }).WaitForExit(5000); } catch { }
+                    foreach (var p in running) { try { p.WaitForExit(10000); } catch { } finally { p.Dispose(); } }
                 }
                 File.Copy(me, InstalledExe, true);
                 CopyDataIfNew();
@@ -120,14 +123,14 @@ namespace StickyPro
             if (string.IsNullOrEmpty(from) || !Directory.Exists(from) || Same(from, to)) return;
             if (Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any()) return;   // keep data that is already there
             Store.SaveNow(); Store.FlushWrites();
-            foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            AgentStore.FlushWrites();
+            try
             {
-                string rel = f.Substring(from.TrimEnd('\\').Length + 1);
-                if (rel.Equals("error.log", StringComparison.OrdinalIgnoreCase)) continue;
-                string dest = Path.Combine(to, rel);
-                Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                if (!File.Exists(dest)) try { File.Copy(f, dest); } catch { }
+                DataFiles.CopyBackupTree(from, to);
+                string errLog = Path.Combine(to, "error.log");
+                if (File.Exists(errLog)) try { File.Delete(errLog); } catch { }
             }
+            catch (Exception ex) { App.Log("Install data copy: " + ex.Message); }
         }
 
         static string StartMenuLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), App.Name + ".lnk"); } }

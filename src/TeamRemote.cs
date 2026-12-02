@@ -172,24 +172,50 @@ namespace StickyPro
         }
 
         // ---------- capture and input (Windows) ----------
-        static byte[] lastFrame;
         public static byte[] CaptureScreen()
         {
             var vs = SystemInformation.VirtualScreen;
-            using (var bmp = new Bitmap(vs.Width, vs.Height, PixelFormat.Format24bppRgb))
+            int srcW = vs.Width > 0 ? vs.Width : 1280;
+            int srcH = vs.Height > 0 ? vs.Height : 720;
+            using (var bmp = new Bitmap(srcW, srcH, PixelFormat.Format24bppRgb))
             {
                 using (var g = Graphics.FromImage(bmp))
                 {
-                    g.CopyFromScreen(vs.Left, vs.Top, 0, 0, vs.Size, CopyPixelOperation.SourceCopy);
-                    var p = Cursor.Position; int x = p.X - vs.Left, y = p.Y - vs.Top;   // the mouse pointer
-                    using (var pen = new Pen(Color.Red, 2)) { g.DrawLine(pen, x - 8, y, x + 8, y); g.DrawLine(pen, x, y - 8, x, y + 8); }
+                    bool captured = false;
+                    if (vs.Width > 0 && vs.Height > 0)
+                    {
+                        try
+                        {
+                            g.CopyFromScreen(vs.Left, vs.Top, 0, 0, vs.Size, CopyPixelOperation.SourceCopy);
+                            captured = true;
+                        }
+                        catch (System.ComponentModel.Win32Exception)
+                        {
+                            // Desktop DC is unavailable (locked screen, UAC secure desktop, or non-interactive session).
+                        }
+                    }
+                    if (captured)
+                    {
+                        var p = Cursor.Position; int x = p.X - vs.Left, y = p.Y - vs.Top;   // the mouse pointer
+                        using (var pen = new Pen(Color.Red, 2)) { g.DrawLine(pen, x - 8, y, x + 8, y); g.DrawLine(pen, x, y - 8, x, y + 8); }
+                    }
+                    else
+                    {
+                        g.Clear(Color.FromArgb(24, 26, 32));
+                        using (var font = new Font("Segoe UI", 20f))
+                        using (var brush = new SolidBrush(Color.FromArgb(220, 224, 232)))
+                        using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                            g.DrawString("Screen unavailable (locked or UAC)", font, brush, new RectangleF(0, 0, srcW, srcH), sf);
+                    }
                 }
-                int w = Math.Min(1600, vs.Width), h = (int)((long)vs.Height * w / vs.Width);
+                int w = Math.Min(1600, srcW), h = Math.Max(1, (int)((long)srcH * w / srcW));
                 using (var small = new Bitmap(bmp, w, h))
                 using (var ms = new MemoryStream())
+                using (var ep = new EncoderParameters(1))
+                using (var qp = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 55L))
                 {
                     var codec = ImageCodecInfo.GetImageEncoders().First(e => e.FormatID == ImageFormat.Jpeg.Guid);
-                    var ep = new EncoderParameters(1); ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 55L);
+                    ep.Param[0] = qp;
                     small.Save(ms, codec, ep);
                     return ms.ToArray();
                 }

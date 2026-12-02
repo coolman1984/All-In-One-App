@@ -410,7 +410,7 @@ namespace StickyPro
             await Cdp(t, "Input.dispatchMouseEvent", args);
         }
 
-        async Task<object> Click(Dictionary<string, object> a)
+        new async Task<object> Click(Dictionary<string, object> a)
         {
             var t = await Ready(a);
             string button = Has(a, "button") ? Str(a, "button").ToLowerInvariant() : "left";
@@ -493,6 +493,7 @@ namespace StickyPro
 
         async Task<object> FillOne(Tab t, Dictionary<string, object> spec, string value, bool clear, CancellationToken stop)
         {
+            await PrepareKeyboardTarget(t, stop);
             var info = await Eval(t, "A.focusFor(" + JsArg(spec) + "," + (clear ? "true" : "false") + ")") as Dictionary<string, object>;
             if (info == null) throw new Exception("Element not found.");
             if (Convert.ToString(info["tag"]) == "select") return await SelectIn(t, spec, new List<string> { value });
@@ -534,6 +535,27 @@ namespace StickyPro
         static readonly Dictionary<string, string> Canon = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         { { "Esc", "Escape" }, { "Del", "Delete" }, { "Up", "ArrowUp" }, { "Down", "ArrowDown" }, { "Left", "ArrowLeft" }, { "Right", "ArrowRight" } };
 
+        async Task PrepareKeyboardTarget(Tab t, CancellationToken stop)
+        {
+            stop.ThrowIfCancellationRequested();
+            if (AgentsPaused) throw new InvalidOperationException("Browser automation is stopped.");
+            if (DialogOpen) throw new InvalidOperationException("A browser dialog is open and blocks keyboard input. Handle it with browser_dialogs first.");
+            try { if (t != null && t.View != null && t.View.Visible && t.View.CanFocus) t.View.Focus(); } catch { }
+            // Wake background/inactive Edge renderer input routing so Input.* CDP calls do not intermittently stall.
+            try
+            {
+                var wake = Cdp(t, "Page.bringToFront", null);
+                using (var timer = CancellationTokenSource.CreateLinkedTokenSource(stop))
+                {
+                    var deadline = Task.Delay(1500, timer.Token);
+                    if (await Task.WhenAny(wake, deadline) == wake) { timer.Cancel(); await wake; }
+                    else GC.KeepAlive(wake.ContinueWith(task => GC.KeepAlive(task.Exception), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default));
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { }
+        }
+
         static async Task<T> KeyboardStep<T>(Func<Task<T>> start, string action, CancellationToken stop)
         {
             stop.ThrowIfCancellationRequested();
@@ -541,7 +563,7 @@ namespace StickyPro
             var pending = start();
             using (var timer = CancellationTokenSource.CreateLinkedTokenSource(stop))
             {
-                var deadline = Task.Delay(5000, timer.Token);
+                var deadline = Task.Delay(7000, timer.Token);
                 if (await Task.WhenAny(pending, deadline) != pending)
                 {
                     // WebView2 cannot cancel a protocol call. Observe a late failure and stop the sequence.
@@ -593,6 +615,7 @@ namespace StickyPro
         async Task<object> Key(Dictionary<string, object> a, CancellationToken stop)
         {
             var t = await Ready(a);
+            await PrepareKeyboardTarget(t, stop);
             var spec = Spec(a); spec.Remove("text");
             if (Has(a, "ref") || Has(a, "selector"))
                 await KeyboardStep(() => Eval(t, "A.focusFor(" + JsArg(spec) + ",false)"), "focusing the keyboard target", stop);
@@ -615,7 +638,7 @@ namespace StickyPro
             return res;
         }
 
-        async Task<object> Scroll(Dictionary<string, object> a)
+        new async Task<object> Scroll(Dictionary<string, object> a)
         {
             var t = await Ready(a);
             var spec = Spec(a);

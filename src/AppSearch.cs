@@ -18,7 +18,7 @@ namespace StickyPro
     //  - the matched words highlighted and a snippet of where they match
     class GlobalSearch : Form
     {
-        internal enum Kind { Page, Action, Task, Note, Markdown, Prompt, Chat, FolderSet, Tagged, Terminal, Web, Clip }
+        internal enum Kind { Page, Action, Task, Note, Markdown, Prompt, Chat, FolderSet, Tagged, Terminal, Web, Clip, Vault, Memory, Tool }
         internal sealed class Hit
         {
             public Kind Group;
@@ -30,8 +30,8 @@ namespace StickyPro
             public string Key { get { return Group + "|" + Title; } }
         }
 
-        static readonly string[] GroupNames = { "Pages", "Actions", "Tasks", "Sticky notes", "Markdown", "Prompts", "Agent chats", "Folder sets", "Tagged", "Terminals", "Web pages", "Clipboard" };
-        static readonly string[] Glyphs = { "", "", "", "", "", "", "", "", "", "", "", "" };
+        static readonly string[] GroupNames = { "Pages", "Actions", "Tasks", "Sticky notes", "Markdown", "Prompts", "Agent chats", "Folder sets", "Tagged", "Terminals", "Web pages", "Clipboard", "Vault docs", "Memory", "Tools & skills" };
+        static readonly string[] Glyphs = { "", "", "", "", "", "", "", "", "", "", "", "", "\uE8A5", "\uE99A", "\uE90F" };
         static readonly IComparer<Hit> ResultOrder = Comparer<Hit>.Create(Compare);
         static readonly char[] LineBreaks = { '\r', '\n' };
         const string Caption = "Search this app";
@@ -72,7 +72,7 @@ namespace StickyPro
             // Search row: [magnifier] [box with autocomplete ghost] [Esc]
             var top = new Panel { Dock = DockStyle.Top, Height = Ui.S(58), BackColor = Ui.Card, Padding = new Padding(Ui.S(52), Ui.S(17), Ui.S(56), 0) };
             box = new GhostBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, Font = new Font(Ui.Base.FontFamily, Ui.Base.Size * 1.3f), BackColor = Ui.Card, ForeColor = Ui.Text, MaxLength = 256, AccessibleName = Caption };
-            box.Cue = "Search pages, actions, tasks, notes, prompts, chats...";
+            box.Cue = "Search pages, actions, tasks, notes, vault docs, memory, tools...";
             top.Controls.Add(box);
             top.Paint += (s, e) =>
             {
@@ -83,7 +83,7 @@ namespace StickyPro
                 TextRenderer.DrawText(e.Graphics, "Esc", Ui.Small, esc, Ui.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 using (var pen = new Pen(Ui.Line)) e.Graphics.DrawLine(pen, 0, top.Height - 1, top.Width, top.Height - 1);
             };
-            scopes = new ScopeBar { Dock = DockStyle.Top, Height = Ui.S(42) };
+            scopes = new ScopeBar { Dock = DockStyle.Top, Height = Ui.S(68) };
             scopes.Changed += delegate { StartSearch(); box.Focus(); };
             list = new ResultList(this) { Dock = DockStyle.Fill };
             status = new Label { Dock = DockStyle.Bottom, Height = Ui.S(34), Font = Ui.Small, ForeColor = Ui.Muted, BackColor = Ui.Card,
@@ -253,7 +253,7 @@ namespace StickyPro
             public object Current { get { return sel >= 0 && sel < rows.Count ? rows[sel] : null; } }
             static bool Pickable(object o) { return o is Hit || o is Past; }
             int H(object o) { return o is string ? HeadH : o is Past ? Ui.S(38) : RowH; }
-            int Top(int i) { int y = Ui.S(6); for (int k = 0; k < i; k++) y += H(rows[k]); return y; }
+            new int Top(int i) { int y = Ui.S(6); for (int k = 0; k < i; k++) y += H(rows[k]); return y; }
             int Total { get { return Top(rows.Count) + Ui.S(8); } }
 
             public void SetRows(List<object> r, string[] words)
@@ -262,7 +262,7 @@ namespace StickyPro
                 sel = rows.FindIndex(Pickable);
                 Invalidate();
             }
-            public void Move(int d)
+            public new void Move(int d)
             {
                 if (rows.Count == 0) return;
                 int i = sel, steps = Math.Abs(d), dir = Math.Sign(d);
@@ -373,24 +373,25 @@ namespace StickyPro
         // ---------- scope chips ----------
         class ScopeBar : Control
         {
-            static readonly int[] Order = { -1, (int)Kind.Page, (int)Kind.Action, (int)Kind.Task, (int)Kind.Note, (int)Kind.Markdown, (int)Kind.Prompt, (int)Kind.Chat, (int)Kind.FolderSet, (int)Kind.Tagged, (int)Kind.Terminal, (int)Kind.Web, (int)Kind.Clip };
+            static readonly int[] Order = { -1, (int)Kind.Page, (int)Kind.Action, (int)Kind.Task, (int)Kind.Note, (int)Kind.Markdown, (int)Kind.Prompt, (int)Kind.Chat, (int)Kind.Vault, (int)Kind.Memory, (int)Kind.Tool, (int)Kind.FolderSet, (int)Kind.Tagged, (int)Kind.Terminal, (int)Kind.Web, (int)Kind.Clip };
             public int Scope = -1;
             public event Action Changed;
             readonly List<Rectangle> chips = new List<Rectangle>();
             int hover = -1;
             public ScopeBar() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true); BackColor = Ui.Card; }
-            static readonly string[] Short = { "Pages", "Actions", "Tasks", "Notes", "Markdown", "Prompts", "Chats", "Folders", "Tagged", "Terminal", "Web", "Clipboard" };
-            static string Name(int k) { return k < 0 ? "All" : Short[k]; }
+            static readonly string[] Short = { "Pages", "Actions", "Tasks", "Notes", "Markdown", "Prompts", "Chats", "Folders", "Tagged", "Terminal", "Web", "Clipboard", "Vault", "Memory", "Tools" };
+            static new string Name(int k) { return k < 0 ? "All" : Short[k]; }
             public void Step(int d) { int i = Array.IndexOf(Order, Scope); Scope = Order[(i + d + Order.Length) % Order.Length]; Invalidate(); var h = Changed; if (h != null) h(); }
             protected override void OnPaint(PaintEventArgs e)
             {
                 var g = e.Graphics; g.Clear(Ui.Card); g.SmoothingMode = SmoothingMode.AntiAlias;
                 chips.Clear();
-                int x = Ui.S(14), y = Ui.S(8), h = Ui.S(26);
+                int x = Ui.S(14), y = Ui.S(6), h = Ui.S(25), maxX = Math.Max(Ui.S(200), Width - Ui.S(14));
                 for (int i = 0; i < Order.Length; i++)
                 {
                     string t = Name(Order[i]);
                     int w = TextRenderer.MeasureText(g, t, Ui.Small).Width + Ui.S(14);
+                    if (x > Ui.S(14) && x + w > maxX) { x = Ui.S(14); y += h + Ui.S(6); }
                     var r = new Rectangle(x, y, w, h); chips.Add(r);
                     bool on = Order[i] == Scope;
                     using (var p = Ui.Round(r, h / 2))
@@ -639,6 +640,192 @@ namespace StickyPro
                     Open = () => { if (App.I.CopyClip(clip)) App.I.Balloon("Copied", "Clipboard item copied"); }
                 };
             }
+
+            // SQLite Vault indexed Excel/Word/PDF/CSV documents (fast FTS5 + metadata search when vault.db exists).
+            foreach (var vh in FindVaultHits(main, q, text)) yield return vh;
+
+            // Assistant Memory files (MEMORY.md, GOALS.md, USER.md, HEARTBEAT.md) + FTS5 session memory.
+            foreach (var mh in FindMemoryHits(main, q, text)) yield return mh;
+
+            // Registered Dynamic Tools, saved Skills (SKILL.md), and Workflow Recordings.
+            foreach (var th in FindToolAndSkillHits(main, q)) yield return th;
+        }
+
+        static List<Hit> FindVaultHits(MainForm main, Query q, string text)
+        {
+            var list = new List<Hit>();
+            try
+            {
+                if (!File.Exists(SqliteVault.DbPath)) return list;
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var d in SqliteVault.ListDocs(text, 8))
+                {
+                    string file = DictVal(d, "file_name");
+                    string path = DictVal(d, "path");
+                    string kind = DictVal(d, "kind");
+                    string key = "doc|" + path;
+                    if (string.IsNullOrEmpty(file) || !seen.Add(key)) continue;
+                    string detail = kind + " · " + DictVal(d, "sheet_count") + " sheets · " + DictVal(d, "row_count") + " rows";
+                    var hit = q.Match(Kind.Vault, file, path + " " + kind, DictVal(d, "summary"), 0)
+                        ?? new Hit { Group = Kind.Vault, Rank = 2, Title = file };
+                    hit.Detail = string.IsNullOrEmpty(hit.Detail) ? detail : hit.Detail;
+                    hit.Path = path;
+                    string openPath = path;
+                    hit.Open = () =>
+                    {
+                        if (!string.IsNullOrEmpty(openPath) && File.Exists(openPath) && App.I != null) App.I.OpenDocument(openPath);
+                        else BrainWindow.Open(main, "vault");
+                    };
+                    list.Add(hit);
+                }
+                foreach (var r in SqliteVault.SearchVault(text, 8))
+                {
+                    string file = DictVal(r, "file_name");
+                    string sheet = DictVal(r, "sheet_name");
+                    string path = DictVal(r, "path");
+                    string snippet = DictVal(r, "snippet");
+                    string title = string.IsNullOrEmpty(sheet) ? file : file + " · " + sheet;
+                    string key = "fts|" + path + "|" + sheet;
+                    if (string.IsNullOrEmpty(file) || !seen.Add(key)) continue;
+                    string openPath = path;
+                    list.Add(new Hit
+                    {
+                        Group = Kind.Vault,
+                        Rank = 2,
+                        Title = title,
+                        Detail = Ui.OneLine(snippet, 120),
+                        Path = path,
+                        Text = snippet,
+                        Open = () =>
+                        {
+                            if (!string.IsNullOrEmpty(openPath) && File.Exists(openPath) && App.I != null) App.I.OpenDocument(openPath);
+                            else BrainWindow.Open(main, "vault");
+                        }
+                    });
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        static List<Hit> FindMemoryHits(MainForm main, Query q, string text)
+        {
+            var list = new List<Hit>();
+            try
+            {
+                string dir = AgentMemory.MemoryDir;
+                if (Directory.Exists(dir))
+                {
+                    foreach (var name in new[] { "MEMORY.md", "GOALS.md", "USER.md", "HEARTBEAT.md" })
+                    {
+                        string path = Path.Combine(dir, name);
+                        if (!File.Exists(path)) continue;
+                        string body = File.ReadAllText(path, System.Text.Encoding.UTF8);
+                        var hit = q.Match(Kind.Memory, name, "assistant memory goals", body, File.GetLastWriteTimeUtc(path).Ticks);
+                        if (hit != null)
+                        {
+                            string memFile = name;
+                            hit.Path = path;
+                            hit.Text = body;
+                            hit.Detail = hit.Detail ?? "Assistant memory file";
+                            hit.Open = () => BrainWindow.Open(main, "memory", memFile);
+                            list.Add(hit);
+                        }
+                    }
+                }
+                if (File.Exists(SqliteVault.DbPath))
+                {
+                    foreach (var s in SqliteVault.SearchSessions(text, "", 6))
+                    {
+                        string chatId = DictVal(s, "chat_id");
+                        string scope = DictVal(s, "scope");
+                        string snippet = DictVal(s, "snippet");
+                        if (string.IsNullOrEmpty(snippet)) snippet = DictVal(s, "text");
+                        string title = "Session · " + (string.IsNullOrEmpty(scope) ? "chat" : scope) + " (" + chatId + ")";
+                        string targetId = chatId;
+                        list.Add(new Hit
+                        {
+                            Group = Kind.Memory,
+                            Rank = 3,
+                            Title = title,
+                            Detail = Ui.OneLine(snippet, 120),
+                            Text = snippet,
+                            Open = () =>
+                            {
+                                var chat = AgentStore.Loaded ? AgentStore.Chats.FirstOrDefault(c => c.Id == targetId) : null;
+                                if (chat != null && App.I != null)
+                                {
+                                    if (chat.Collection == AssistantHarness.Collection && main != null) main.SetAssistant(true);
+                                    else App.I.OpenAgentChat(chat);
+                                }
+                                else BrainWindow.Open(main, "memory");
+                            }
+                        });
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        static List<Hit> FindToolAndSkillHits(MainForm main, Query q)
+        {
+            var list = new List<Hit>();
+            try
+            {
+                foreach (var tool in AgentMemory.ToolList())
+                {
+                    var hit = q.Match(Kind.Tool, tool.name, (tool.title ?? "") + " " + (tool.kind ?? "") + " dynamic tool", tool.description, 0);
+                    if (hit != null)
+                    {
+                        string toolName = tool.name;
+                        hit.Detail = "Tool (" + tool.kind + ") · " + (string.IsNullOrEmpty(tool.description) ? "Enter opens in Brain" : Ui.OneLine(tool.description, 90));
+                        hit.Open = () => BrainWindow.Open(main, "tools", toolName);
+                        list.Add(hit);
+                    }
+                }
+                foreach (var sk in AgentMemory.ListSkills())
+                {
+                    string slug = DictVal(sk, "slug");
+                    string desc = DictVal(sk, "description");
+                    var hit = q.Match(Kind.Tool, slug, "skill playbook workflow", desc, 0);
+                    if (hit != null)
+                    {
+                        string targetSlug = slug;
+                        hit.Detail = "Skill · " + Ui.OneLine(desc, 95);
+                        hit.Open = () => BrainWindow.Open(main, "tools", targetSlug);
+                        list.Add(hit);
+                    }
+                }
+                var recs = WorkflowRecorder.List(10);
+                var items = recs.ContainsKey("recordings") ? recs["recordings"] as System.Collections.IEnumerable : null;
+                if (items != null)
+                {
+                    foreach (var obj in items)
+                    {
+                        var d = obj as Dictionary<string, object>;
+                        if (d == null) continue;
+                        string id = DictVal(d, "id");
+                        string title = DictVal(d, "title");
+                        var hit = q.Match(Kind.Tool, string.IsNullOrEmpty(title) ? id : title, id + " recording workflow", DictVal(d, "notes"), 0);
+                        if (hit != null)
+                        {
+                            string recId = id;
+                            hit.Detail = "Recording · " + DictVal(d, "stepCount") + " steps";
+                            hit.Open = () => BrainWindow.Open(main, "recordings", recId);
+                            list.Add(hit);
+                        }
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        static string DictVal(Dictionary<string, object> d, string key)
+        {
+            object v;
+            return d != null && d.TryGetValue(key, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : "";
         }
 
         // Things you can do from the search box (name, words it also answers to, action).
@@ -651,6 +838,12 @@ namespace StickyPro
             yield return Tuple.Create(Ui.Dark ? "Switch to light mode" : "Switch to dark mode", "theme dark light mode", (Action)(() => App.I.ToggleDark()));
             yield return Tuple.Create("Choose a look", "theme design colour color accent", (Action)(() => LookPicker.Open(Application.OpenForms.OfType<MainForm>().FirstOrDefault() ?? (Control)new Control(), Cursor.Position)));
             yield return Tuple.Create("Show or hide floating cards", "cards widgets", (Action)(() => App.I.ToggleCards()));
+            yield return Tuple.Create("Open Assistant Brain (Memory, Vault & Tools)", "brain memory vault sql skills tools recordings", (Action)(() => BrainWindow.Open(Application.OpenForms.OfType<MainForm>().FirstOrDefault(), "memory")));
+            yield return Tuple.Create("Open Scheduled jobs & Dry-Run", "cron schedule jobs automation dry run", (Action)(() => CronWindow.Open(Application.OpenForms.OfType<MainForm>().FirstOrDefault())));
+            yield return Tuple.Create("Workspace: All pages", "workspace mode sidebar all", (Action)(() => { var mf = Application.OpenForms.OfType<MainForm>().FirstOrDefault(f => !f.IsDisposed); if (mf != null) mf.SetWorkspaceMode("all"); }));
+            yield return Tuple.Create("Workspace: Daily work", "workspace mode sidebar daily focus", (Action)(() => { var mf = Application.OpenForms.OfType<MainForm>().FirstOrDefault(f => !f.IsDisposed); if (mf != null) mf.SetWorkspaceMode("daily"); }));
+            yield return Tuple.Create("Workspace: AI & Dev", "workspace mode sidebar dev agents terminals code", (Action)(() => { var mf = Application.OpenForms.OfType<MainForm>().FirstOrDefault(f => !f.IsDisposed); if (mf != null) mf.SetWorkspaceMode("dev"); }));
+            yield return Tuple.Create("Workspace: Files & docs", "workspace mode sidebar files explorer documents", (Action)(() => { var mf = Application.OpenForms.OfType<MainForm>().FirstOrDefault(f => !f.IsDisposed); if (mf != null) mf.SetWorkspaceMode("files"); }));
         }
 
         static string Preview(string text, string fallback)
