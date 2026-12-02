@@ -576,7 +576,7 @@ public class SyncBundle
 | Phase | Status | Primary New Files | New Verification Suite |
 |---|---|---|---|
 | **Phase 5** | **VERIFIED AND MERGED (2026-12-02)** | `src/ProjectStore.cs`, `src/ProjectPage.cs` | Full suite 27/27. Median switch 1.15 ms. Quick sweep 35 routes, 0 errors. [PR #9](https://github.com/coolman1984/All-In-One-App/pull/9) merged after the portable template was restored. Local `main` fast-forwarded to `40031ad`. |
-| **Phase 6** | **LOCAL GATES PASSED (2026-12-02)** | `src/CodeWorkbench.cs`, `src/GitDiff.cs` | Build, focused Workbench suite and full run (28/28) passed. [PR #10](https://github.com/coolman1984/All-In-One-App/pull/10) opened and synchronized with the Phase 5 squash merge. |
-| **Phase 7** | **LOCAL GATES PASSED (2026-12-02)** | `src/UiReshape.cs` | `tools/test-agent-reshape.ps1` and full suite 29/29 passed. GitHub publication pending. |
-| **Phase 8** | **PLANNED** | `src/CustomStudio.cs` | `tools/test-customization-sync.ps1` (Part A) + `test-ui-sweep.ps1` |
+| **Phase 6** | **VERIFIED AND MERGED (2026-12-02)** | `src/CodeWorkbench.cs`, `src/GitDiff.cs` | Build, focused Workbench suite and full run (28/28) passed. [PR #10](https://github.com/coolman1984/All-In-One-App/pull/10) merged and local `main` fast-forwarded to `ec287c9`. |
+| **Phase 7** | **VERIFIED AND MERGED (2026-12-02)** | `src/UiReshape.cs` | Focused gate and full suite 29/29 passed. [PR #11](https://github.com/coolman1984/All-In-One-App/pull/11) merged and local `main` fast-forwarded to `8851b99`. |
+| **Phase 8** | **LOCAL GATES PASSED (2026-12-02)** | `src/CustomStudio.cs` | Part A and full suite 30/30 passed. Flow Light and Atelier Dark at 1100×700 and 1500×900 produced 156 captures with zero errors and five sparse fixture notices. Reviewed all four sheets for clipping and contrast. |
 | **Phase 9** | **PLANNED** | `src/ProjectSync.cs` | `tools/test-customization-sync.ps1` (Part B) + `test-all.ps1` (30/30) + Release Gate |

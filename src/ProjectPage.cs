@@ -73,6 +73,7 @@ namespace StickyPro
             bar.Controls.Add(Ui.Btn("+ New project", delegate { EditProject(null); }, true));
             bar.Controls.Add(kind);
             bar.Controls.Add(edit);
+            bar.Controls.Add(Ui.Btn("Customize…", delegate { CustomStudio.Open(main, main); }));
             undoLayout = Ui.Btn("Undo layout", delegate { main.ApplyReshape(() => UiReshape.Travel(false)); });
             bar.Controls.Add(undoLayout);
             actionsBar = MainForm.Bar();
@@ -85,7 +86,7 @@ namespace StickyPro
             empty.Dock = DockStyle.Fill;
             empty.TextAlign = ContentAlignment.MiddleCenter;
 
-            slots = new TabControl { Dock = DockStyle.Fill, Font = Ui.Base, AccessibleName = "Project panels" };
+            slots = new WorkspaceTabs { Dock = DockStyle.Fill, Font = Ui.Base, AccessibleName = "Project panels" };
             var agents = NewSlot("Agents");
             chats = Items("Project chats", true);
             chats.SelectedIndexChanged += delegate { if (!setting) SelectChat(chats.SelectedItem as Row); };
@@ -292,6 +293,10 @@ namespace StickyPro
         public void RefreshWorkspace()
         {
             if (IsDisposed) return;
+            int spacing = Ui.WorkspaceDensity == "compact" ? 7 : Ui.WorkspaceDensity == "comfortable" ? 16 : 12;
+            Padding = new Padding(Ui.S(spacing));
+            BackColor = Ui.Bg;
+            foreach (TabPage page in slots.TabPages) page.BackColor = Ui.Bg;
             var definition = customSlug == null ? null : UiReshape.Page(customSlug);
             var layout = definition == null ? UiReshape.LayoutFor(current) : UiReshape.Layout(definition.LayoutId);
             heading.Text = definition == null ? "Project Hub" : definition.Title;

@@ -57,6 +57,7 @@ namespace StickyPro
             t.AutoScroll = true;
 
             Section(t, "Look");
+            Row(t, "Workspace", Ui.Btn("Customize workspace…", delegate { CustomStudio.Open(this, App.I == null ? null : App.I.MainView); }));
             theme = new ComboBox(); theme.DropDownStyle = ComboBoxStyle.DropDownList; theme.Items.AddRange(new object[] { "Light", "Dark" });
             theme.SelectedIndex = Store.Settings.Dark ? 1 : 0;
             Row(t, "Color mode", theme);

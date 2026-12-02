@@ -117,6 +117,56 @@ namespace StickyPro
             Shadows = s.Shadows;
             InitFonts(s.UiFont, s.UiFontSize, s.HeadingFont, s.HeadingScale);
         }
+
+        static readonly Dictionary<string, Font> workspaceFonts = new Dictionary<string, Font>();
+        static Font workspaceCodeFont;
+        static string workspaceFontKey;
+        public static string WorkspaceDensity { get; private set; }
+        public static float WorkspaceCodeSize { get { return workspaceCodeFont == null ? Store.Settings.MonoFontSize : workspaceCodeFont.Size; } }
+
+        public static bool ApplyProjectLook(ProjectProfile project)
+        {
+            var saved = Store.Settings;
+            var profileLook = CustomStudio.ReadLook(project);
+            var look = profileLook ?? CustomStudio.GlobalLook();
+            var nextAccent = (Color?)null;
+            if (!string.IsNullOrEmpty(look.AccentColor))
+                try { nextAccent = ColorTranslator.FromHtml(look.AccentColor); }
+                catch (ArgumentException) { }
+            int theme = profileLook == null ? saved.Theme : DefaultThemeFor(look.Design);
+            string key = (look.MonoFont ?? "") + "|" + look.MonoFontSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            bool changed = Look != look.Design || Dark != look.Dark || ThemeIndex != theme || CustomAccent != nextAccent ||
+                WorkspaceDensity != look.Density || workspaceFontKey != key;
+            if (!changed) return false;
+            Dark = look.Dark;
+            ThemeIndex = theme;
+            SetDesignFlags(look.Design);
+            CustomAccent = nextAccent;
+            WorkspaceDensity = look.Density;
+            if (workspaceFontKey != key)
+            {
+                Font font;
+                if (!workspaceFonts.TryGetValue(key, out font))
+                {
+                    font = string.IsNullOrWhiteSpace(look.MonoFont) ? new Font(FontFamily.GenericMonospace, look.MonoFontSize) : new Font(look.MonoFont, look.MonoFontSize);
+                    workspaceFonts[key] = font;
+                }
+                workspaceCodeFont = font;
+                workspaceFontKey = key;
+            }
+            return true;
+        }
+
+        internal static void UpdateWorkspacePalette(Control root, Color oldBg, Color oldCard, Color oldText, Color oldMuted, Color oldSidebar)
+        {
+            if (root.BackColor == oldBg) root.BackColor = Bg;
+            else if (root.BackColor == oldCard) root.BackColor = Card;
+            else if (root.BackColor == oldSidebar) root.BackColor = Sidebar;
+            if (root.ForeColor == oldText) root.ForeColor = Text;
+            else if (root.ForeColor == oldMuted) root.ForeColor = Muted;
+            foreach (Control child in root.Controls) UpdateWorkspacePalette(child, oldBg, oldCard, oldText, oldMuted, oldSidebar);
+            root.Invalidate();
+        }
         // Your name for the app (Settings > Names) or "All in One".
         public static string AppTitle { get { return Store.Settings != null && !string.IsNullOrEmpty(Store.Settings.AppTitle) ? Store.Settings.AppTitle : App.Name; } }
         // Your name (Settings > Names) or "You".
@@ -510,6 +560,7 @@ namespace StickyPro
                 {
                     c.BackColor = c is ListBox ? Bg : Field;
                     c.ForeColor = Text;
+                    if (c is RichTextBox && c.AccessibleName == "Code editor" && workspaceCodeFont != null) c.Font = workspaceCodeFont;
                     var cb = c as ComboBox;
                     if (cb != null)
                     {

@@ -38,6 +38,7 @@ namespace StickyPro
         AgentsPage agents;
         ProjectPage projectPage;
         readonly Action reshapeChanged;
+        readonly Action projectLookChanged;
         CodeWorkbench workbench;
         Panel workbenchPage;
         readonly NavItem navProject;
@@ -236,6 +237,13 @@ namespace StickyPro
                 catch (InvalidOperationException) { }
             };
             UiReshape.Changed += reshapeChanged;
+            projectLookChanged = delegate
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                try { BeginInvoke(new Action(RefreshWorkspaceLook)); }
+                catch (InvalidOperationException) { }
+            };
+            ProjectStore.ProjectChanged += projectLookChanged;
             Shown += delegate { ProjectStore.Observe(ProjectStore.DiscoverAsync()); ProjectStore.Observe(UiReshape.LoadAsync()); };
             ShowPage("dashboard");
         }
@@ -459,6 +467,7 @@ namespace StickyPro
                 statusTimer.Dispose();
                 navigationTips.Dispose();
                 UiReshape.Changed -= reshapeChanged;
+                ProjectStore.ProjectChanged -= projectLookChanged;
                 Store.NotesChanged -= OnNotes; Store.PromptsChanged -= OnPrompts; Store.ClipsChanged -= OnClips;
             }
             base.Dispose(disposing);
@@ -544,7 +553,15 @@ namespace StickyPro
         void ApplyReshapeView()
         {
             if (IsDisposed) return;
-            if (UiReshape.ApplyAppearance()) Ui.Theme(this);
+            Color oldBg = Ui.Bg, oldCard = Ui.Card, oldText = Ui.Text, oldMuted = Ui.Muted, oldSidebar = Ui.Sidebar;
+            if (UiReshape.ApplyAppearance())
+            {
+                Ui.ApplyProjectLook(ProjectStore.Active);
+                Ui.UpdateWorkspacePalette(this, oldBg, oldCard, oldText, oldMuted, oldSidebar);
+                Ui.DarkTitle(this);
+                Ui.Theme(this);
+                topBar.RefreshWorkspaceStyle();
+            }
             BuildNav();
             foreach (var key in loadedPages.Keys.Where(k => k.StartsWith("custom:", StringComparison.Ordinal)).ToArray())
             {
@@ -559,6 +576,20 @@ namespace StickyPro
             }
             foreach (var project in loadedPages.Values.OfType<ProjectPage>().ToArray()) project.RefreshWorkspace();
             if (assistant != null) assistant.UpdateLayoutUndo();
+        }
+
+        public void RefreshWorkspaceLook()
+        {
+            if (IsDisposed) return;
+            Color oldBg = Ui.Bg, oldCard = Ui.Card, oldText = Ui.Text, oldMuted = Ui.Muted, oldSidebar = Ui.Sidebar;
+            if (Ui.ApplyProjectLook(ProjectStore.Active))
+            {
+                Ui.UpdateWorkspacePalette(this, oldBg, oldCard, oldText, oldMuted, oldSidebar);
+                Ui.DarkTitle(this);
+                Ui.Theme(this);
+                foreach (var project in loadedPages.Values.OfType<ProjectPage>().ToArray()) project.RefreshWorkspace();
+            }
+            if (topBar != null) topBar.RefreshWorkspaceStyle();
         }
 
         public void ShowPage(string p)

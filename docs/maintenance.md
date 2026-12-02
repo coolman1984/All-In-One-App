@@ -17,6 +17,7 @@ This app runs inside a closed, isolated corporate/factory local intranet behind 
 | Project Hub, active project and project discovery | [ProjectStore.cs](../src/ProjectStore.cs), [ProjectPage.cs](../src/ProjectPage.cs), [Projects.cs](../src/Projects.cs) | [Project workspace](../tools/test-project-workspace.ps1) |
 | Code Workbench and Git review | [CodeWorkbench.cs](../src/CodeWorkbench.cs), [GitDiff.cs](../src/GitDiff.cs) | [Code Workbench](../tools/test-code-workbench.ps1) |
 | Agent layout changes, presets and custom pages | [UiReshape.cs](../src/UiReshape.cs), [ProjectPage.cs](../src/ProjectPage.cs) | [Agent reshape](../tools/test-agent-reshape.ps1) |
+| Visual workspace customization and profile bundles | [CustomStudio.cs](../src/CustomStudio.cs), [Ui.cs](../src/Ui.cs), [TopBar.cs](../src/TopBar.cs) | [Customization and sync](../tools/test-customization-sync.ps1), Part A |
 | Generated chat files | [ChatFiles.cs](../src/ChatFiles.cs) and the bundled PowerPoint template | [Saved work](../tools/test-saved-work.ps1) |
 | Account selection and leader teams | [AgentAccounts.cs](../src/AgentAccounts.cs), [LeaderTeam.cs](../src/LeaderTeam.cs) | [Leader teams](../tools/test-leader-team.ps1) |
 | Terminal launches and history | [Terminal.cs](../src/Terminal.cs), [History.cs](../src/History.cs) | [Saved work](../tools/test-saved-work.ps1), [upgrades](../tools/test-upgrades.ps1) |
@@ -63,6 +64,8 @@ Chrome profile access, agent account status and the embedded browser in the fixt
 and Markdown uses the native preview. System screens can show local machine inventory. When using `-Data`, pass a
 disposable copy of an approved fixture folder, never the live `data\` folder. Verify real editing, sign-in and web page
 rendering separately when they are in scope.
+
+The workspace Studio tabs appear as additional captures on each contact sheet. Check them with Flow Light and Atelier Dark at 1100×700 and 1500×900. The Studio itself is captured at 760×650.
 
 ## Merge verified work
 

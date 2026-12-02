@@ -413,9 +413,33 @@ foreach ($look in $Looks) {
             } catch { $errors.Add("$stateName assistant: " + $_.Exception.GetBaseException().ToString()) }
             finally { $form.SetAssistant($false) }
         }
+        $studioType = $asm.GetType('StickyPro.CustomStudio')
+        if ($studioType) {
+            $studio = $null
+            try {
+                $form.ShowPage('project')
+                $studio = [Activator]::CreateInstance($studioType, [Reflection.BindingFlags]'Instance,Public,NonPublic', $null, [object[]]@($form), $null)
+                $studio.Size = [Drawing.Size]::new([Math]::Min(760, $w), [Math]::Min(650, $h))
+                Offscreen $studio
+                $studioTabs = $studioType.GetField('tabs', $private).GetValue($studio)
+                $studioViews = @('layout', 'project-look', 'actions-top-bar', 'profiles')
+                for ($tab = 0; $tab -lt $studioViews.Count; $tab++) {
+                    $studioTabs.SelectedIndex = $tab
+                    Pump 125
+                    $name = 'workspace-studio-' + $studioViews[$tab]
+                    $file = Join-Path $Out "pages\$look-$size-$name.png"
+                    $bitmap = Shot $studio $file
+                    $bitmap.Dispose()
+                    Check-Layout $studio "$look $size $name"
+                    $thumbs += @{ File = $file; Name = $name }
+                }
+            }
+            catch { $errors.Add("$look $size workspace studio: " + $_.Exception.GetBaseException().ToString()) }
+            finally { if ($studio) { $studio.Dispose() } }
+        }
         # Use actual aspect ratios and label each route so omissions are visible.
         $tw = 400; $th = [int](400 * $h / $w) + 26
-        $rows = [int][Math]::Ceiling($routes.Count / 5.0)
+        $rows = [Math]::Max(1, [int][Math]::Ceiling($thumbs.Count / 5.0))
         $sheet = New-Object Drawing.Bitmap ($tw * 5), ($th * $rows)
         $g = [Drawing.Graphics]::FromImage($sheet); $g.Clear([Drawing.Color]::FromArgb(27,33,44)); $g.InterpolationMode = 'HighQualityBicubic'
         for ($i = 0; $i -lt $thumbs.Count; $i++) {
