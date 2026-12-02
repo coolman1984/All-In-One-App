@@ -530,8 +530,16 @@ namespace StickyPro
             if (main != null)
                 foreach (var page in main.NavPages.ToArray())
                 {
-                    var hit = q.Match(Kind.Page, Ui.PageName(page.Key, page.Name), page.Key, page.Name, 0);
+                    bool custom = page.Key.StartsWith("custom:", StringComparison.Ordinal);
+                    var hit = q.Match(custom ? Kind.Project : Kind.Page, Ui.PageName(page.Key, page.Name), page.Key, page.Name, 0);
                     if (hit != null) { hit.Detail = "Page"; hit.Open = () => App.I.ShowMain(page.Key); }
+                    yield return hit;
+                }
+            if (main != null)
+                foreach (var action in UiReshape.Actions(Store.Settings.ActiveProjectId))
+                {
+                    var hit = q.Match(Kind.Project, action.Label, action.Id + " " + action.Kind, null, 0);
+                    if (hit != null) { hit.Detail = "Workspace action"; hit.Open = () => main.RunWorkspaceAction(action); }
                     yield return hit;
                 }
             foreach (var a in Actions())

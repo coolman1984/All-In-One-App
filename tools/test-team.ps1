@@ -25,7 +25,9 @@ function Delegate($type, [scriptblock]$sb) { [Management.Automation.LanguagePrim
 $MsgAction = [Action``1].MakeGenericType((T 'TeamMsg'))
 $ChAction = [Action``1].MakeGenericType((T 'ReleaseChannels'))
 
-$fixture = Join-Path $root ('build-test\team-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+$fixture = [IO.Path]::GetFullPath((Join-Path $tempRoot ('all-in-one-team-' + [guid]::NewGuid().ToString('N'))))
+if (!$fixture.StartsWith($tempRoot + '\', [StringComparison]::OrdinalIgnoreCase) -or (Test-Path -LiteralPath $fixture)) { throw 'Invalid disposable Team fixture path.' }
 New-Item -ItemType Directory -Force $fixture | Out-Null
 $store = T 'Store'
 $store.GetField('Dir', $static).SetValue($null, $fixture)

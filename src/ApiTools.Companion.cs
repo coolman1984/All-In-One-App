@@ -31,11 +31,20 @@ namespace StickyPro
                 new[] { "path|string|Full path or path relative to the active project", "line|integer|One-based line" }, "path"));
             tools.Add(T("workbench_diff", "Read a project diff", "Return the project or file diff with Git status, or a snapshot comparison if Git is unavailable.", true,
                 new[] { "project_id|string|Project ID (defaults to active project)", "path|string|Optional file path" }));
+            tools.Add(T("ui_reshape", "Reshape the workspace", "List layouts, select a preset, save a layout, add a slot, set a theme, undo or redo.", false,
+                new[] { "action|string|list, set_layout, add_slot, set_theme, undo, redo", "project_id|string|Project ID (defaults to active project)",
+                    "layout_id|string|Existing layout or preset ID", "layout|object|WorkspaceLayoutSpec", "slot|object|SlotSpec",
+                    "design|string|flow, serq, soft, atelier, nordic, nexus or classic", "dark|boolean|Apply dark mode", "accent_hex|string|Accent in #RRGGBB" }, "action"));
+            tools.Add(T("ui_action_manage", "Manage custom actions", "List, add, update, delete or run custom workspace actions.", false,
+                new[] { "action|string|list, add, update, delete, run", "id|string|Action ID", "definition|object|CustomActionDef" }, "action"));
+            tools.Add(T("ui_page_manage", "Manage custom pages", "List, create, update or delete native layouts and Live Canvas pages.", false,
+                new[] { "action|string|list, create, update, delete", "slug|string|Page slug", "definition|object|CustomPageDef" }, "action"));
         }
 
         static string RunProjectTool(string tool, Dictionary<string, object> args)
         {
             ProjectStore.LoadAsync().GetAwaiter().GetResult();
+            if (tool.StartsWith("ui_", StringComparison.Ordinal)) return RunReshapeTool(tool, args);
             if (tool == "workbench_open")
             {
                 string path = S(args, "path");
@@ -109,6 +118,73 @@ namespace StickyPro
                 return J(new { ok = true, project = project });
             }
             catch (Exception ex) { return J(new { ok = false, error = ex.Message }); }
+        }
+
+        static string RunReshapeTool(string tool, Dictionary<string, object> args)
+        {
+            try
+            {
+                UiReshape.LoadAsync().GetAwaiter().GetResult();
+                string action = S(args, "action");
+                if (action == "list") return J(new { ok = true, state = UiReshape.Canonical(UiReshape.Snapshot()), presets = UiReshape.Presets(), can_undo = UiReshape.CanUndo, can_redo = UiReshape.CanRedo });
+                var project = ProjectStore.Active;
+                string projectId = Has(args, "project_id") ? S(args, "project_id") : project == null ? "" : project.Id;
+                var custom = tool == "ui_action_manage" && action == "run" ? UiReshape.Snapshot().Actions.FirstOrDefault(a => a.Id == S(args, "id")) : null;
+                if (tool == "ui_action_manage" && action == "run" && custom == null) throw new ArgumentException("Unknown custom action.");
+                if ((custom == null || custom.Kind == "layout") && UI(() =>
+                {
+                    var main = App.I == null ? null : App.I.MainView;
+                    return main == null || main.CanApplyReshape() ? "yes" : "no";
+                }) == "no") throw new InvalidOperationException("Save active edits before reshaping the workspace.");
+                if (custom != null) return J(new { ok = true, result = UiReshape.RunAction(custom, project) });
+
+                UiReshape.State result;
+                if (tool == "ui_reshape" && (action == "undo" || action == "redo"))
+                    result = UiReshape.Travel(action == "redo").GetAwaiter().GetResult();
+                else result = UiReshape.Change(action.Replace('_', ' '), state =>
+                {
+                    if (tool == "ui_reshape")
+                    {
+                        if (action == "set_layout")
+                        {
+                            if (Has(args, "layout")) UiReshape.SaveLayout(state, WorkspaceObject<WorkspaceLayoutSpec>(args, "layout"), true, projectId);
+                            else UiReshape.Select(state, S(args, "layout_id"), projectId);
+                        }
+                        else if (action == "add_slot") UiReshape.AddSlot(state, projectId, S(args, "layout_id"), WorkspaceObject<SlotSpec>(args, "slot"));
+                        else if (action == "set_theme")
+                        {
+                            if (Has(args, "design")) UiReshape.SetAppearance(state, "Design", S(args, "design"));
+                            if (Has(args, "dark")) UiReshape.SetAppearance(state, "Dark", (B(args, "dark") == true).ToString());
+                            if (Has(args, "accent_hex")) UiReshape.SetAppearance(state, "AccentColor", S(args, "accent_hex"));
+                            if (Has(args, "corner_radius")) UiReshape.SetAppearance(state, "CornerRadius", S(args, "corner_radius"));
+                            if (Has(args, "heading_font")) UiReshape.SetAppearance(state, "HeadingFont", S(args, "heading_font"));
+                            if (Has(args, "mono_font")) UiReshape.SetAppearance(state, "MonoFont", S(args, "mono_font"));
+                        }
+                        else throw new ArgumentException("Unknown reshape action.");
+                    }
+                    else if (tool == "ui_action_manage")
+                    {
+                        if (action == "delete") state.Actions.RemoveAll(a => a.Id == S(args, "id"));
+                        else if (action == "add" || action == "update") UiReshape.SaveAction(state, WorkspaceObject<CustomActionDef>(args, "definition"));
+                        else throw new ArgumentException("Unknown action operation.");
+                    }
+                    else
+                    {
+                        if (action == "delete") state.Pages.RemoveAll(p => p.Slug == S(args, "slug"));
+                        else if (action == "create" || action == "update") UiReshape.SavePage(state, WorkspaceObject<CustomPageDef>(args, "definition"));
+                        else throw new ArgumentException("Unknown page operation.");
+                    }
+                }).GetAwaiter().GetResult();
+                return J(new { ok = true, state = UiReshape.Canonical(result), can_undo = UiReshape.CanUndo, can_redo = UiReshape.CanRedo });
+            }
+            catch (Exception ex) { return J(new { ok = false, error = ex.Message }); }
+        }
+
+        static T WorkspaceObject<T>(Dictionary<string, object> args, string name)
+        {
+            object value;
+            if (!args.TryGetValue(name, out value) || value == null) throw new ArgumentException(name + " is required.");
+            return Store.Js().ConvertToType<T>(value);
         }
 
         static List<string> ProjectStrings(Dictionary<string, object> args, string key)
