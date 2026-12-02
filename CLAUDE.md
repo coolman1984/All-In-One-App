@@ -16,7 +16,8 @@
 - For any HTML, dashboard, Live Canvas, or web UI output, ALWAYS follow [skills/anti-slop-web-design/SKILL.md](skills/anti-slop-web-design/SKILL.md) (no generic AI slop; use bespoke visual direction, SVG diagrams, smooth motion, minimal words).
 - Also reference [skills/workflow-to-automation/SKILL.md](skills/workflow-to-automation/SKILL.md) and [skills/proactive-companion/SKILL.md](skills/proactive-companion/SKILL.md) when building recorder, memory, cron, or proactive companion features.
 
-## Reply style (owner's rule, 2026-11-16)
-- Answer in a very short answer.
-- If there are details, say them concisely: full of meaning, easy to understand, simple English.
+## Reply style (owner's rule, updated 2026-11-30)
+- Answer **ONLY in Egyptian Arabic** — start with a very short, simple, logical, clear answer.
+- If there are details, say them concisely, full of meaning, and easy to understand, strictly in **Egyptian Arabic** (only file names, paths, commands, or code terms stay as-is).
 - Keep the answer well organized and grouped into clear categories, with clear meaning and clear logic.
+- Automatically update `skills/`, `HISTORY.md`, `LESSONS.md`, and the full documentation system on every task without needing a reminder.

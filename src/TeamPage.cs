@@ -370,7 +370,7 @@ namespace StickyPro
             };
         }
         static string AgentIdOf(string handle) { int i = handle.LastIndexOf('-'); return i >= 0 ? handle.Substring(i + 1) : handle; }
-        public static string Size(long b) { return b >= 1L << 30 ? (b / (double)(1L << 30)).ToString("0.0") + " GB" : b >= 1 << 20 ? (b / (double)(1 << 20)).ToString("0.0") + " MB" : (b / 1024.0).ToString("0") + " KB"; }
+        public static new string Size(long b) { return b >= 1L << 30 ? (b / (double)(1L << 30)).ToString("0.0") + " GB" : b >= 1 << 20 ? (b / (double)(1 << 20)).ToString("0.0") + " MB" : (b / 1024.0).ToString("0") + " KB"; }
 
         // ---------- sidebar drawing ----------
         void DrawRoom(object s, DrawItemEventArgs e)

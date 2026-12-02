@@ -189,7 +189,9 @@ namespace StickyPro
         public Dictionary<string, string> PageNames = new Dictionary<string, string>();   // page key -> your name for it
         public List<string> NavOrder = new List<string>();     // page keys in your order (missing ones keep the default place)
         public List<string> NavHidden = new List<string>();    // page keys hidden from the sidebar
+        public bool TeamHiddenOnce;   // Team was hidden from the sidebar once (owner, 2026-11-26)
         public List<string> NavFavorites = new List<string>(); // page keys pinned in a Favorites group at the top
+        public string WorkspaceMode = "all";                   // all | daily | dev | files (non-destructive sidebar filter)
         // Desktop overlay (dock, menu bar, hot corners, window overview)
         public bool OverlayOn;
         public bool OverlayDock = true, OverlayMenuBar = true, OverlayHotCorner, OverlayMagnify = true, OverlayAutoHide = true;
@@ -297,6 +299,11 @@ namespace StickyPro
         public static void RaiseCards() { var h = CardsChanged; if (h != null) h(); }
         static System.Windows.Forms.Timer saveTimer;
         static readonly HashSet<string> recovered = new HashSet<string>();
+        static readonly Dictionary<string, int> lastCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        static readonly string[] DailySnapshotFiles = { "notes.json", "tasks.json", "prompts.json", "clips.json", "cards.json", "settings.json", "tagged.json", "tagcats.json", "meta.json" };
+        static string lastDailySnapshotKey = "";
+        static System.Diagnostics.Stopwatch loadRetryBudget;
+        public static string SnapshotsDir { get { return Path.Combine(Dir ?? "", "snapshots"); } }
         public static bool Pending { get { return WritePending || notesDirty || promptsDirty || clipsDirty || settingsDirty || cardsDirty || historyDirty || activityDirty || taggedDirty || tasksDirty || metaDirty; } }
         public static void StopSaver() { if (saveTimer != null) { saveTimer.Dispose(); saveTimer = null; } }
 
@@ -319,6 +326,7 @@ namespace StickyPro
             ImgDir = Path.Combine(Dir, "images");
             Directory.CreateDirectory(Dir);
             Directory.CreateDirectory(ImgDir);
+            loadRetryBudget = System.Diagnostics.Stopwatch.StartNew();
             Notes = Read<List<Note>>("notes.json") ?? new List<Note>();
             Prompts = Read<List<Prompt>>("prompts.json") ?? new List<Prompt>();
             Clips = Read<List<Clip>>("clips.json") ?? new List<Clip>();
@@ -393,6 +401,8 @@ namespace StickyPro
             if (s.NavOrder == null) s.NavOrder = new List<string>();
             if (s.NavHidden == null) s.NavHidden = new List<string>();
             if (s.NavFavorites == null) s.NavFavorites = new List<string>();
+            s.WorkspaceMode = NavModel.NormalizeWorkspace(s.WorkspaceMode);
+            RecordBaselineCounts();
             if (s.OverlayApps == null) s.OverlayApps = new List<DockItem>();
             if (s.AgentCmdFavs == null) s.AgentCmdFavs = new List<string>();
             if (s.AgentDeadModels == null) s.AgentDeadModels = new List<string>();
@@ -546,6 +556,25 @@ namespace StickyPro
             }
         }
 
+        static string ReadAllTextWithRetry(string file)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try { return File.ReadAllText(file, Encoding.UTF8); }
+                catch (FileNotFoundException) { throw; }
+                catch (IOException)
+                {
+                    if (attempt >= 3 || (loadRetryBudget != null && loadRetryBudget.ElapsedMilliseconds >= 4500)) throw;
+                    System.Threading.Thread.Sleep(100 * (attempt + 1));
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    if (attempt >= 2 || (loadRetryBudget != null && loadRetryBudget.ElapsedMilliseconds >= 4500)) throw;
+                    System.Threading.Thread.Sleep(100 * (attempt + 1));
+                }
+            }
+        }
+
         static T Read<T>(string name) where T : class
         {
             string path = Path.Combine(Dir, name);
@@ -553,7 +582,7 @@ namespace StickyPro
             foreach (string file in new[] { path, path + ".bak" })
             {
                 string json;
-                try { json = File.ReadAllText(file, Encoding.UTF8); }
+                try { json = ReadAllTextWithRetry(file); }
                 catch (FileNotFoundException) { continue; }
                 catch (IOException ex) { throw new IOException("Could not open " + file + ". Close other programs using it and reopen All in One.", ex); }
                 catch (UnauthorizedAccessException ex) { throw new IOException("Could not read " + file + ". Check the folder permissions and reopen All in One.", ex); }
@@ -576,18 +605,128 @@ namespace StickyPro
             return null;
         }
 
-        static void WriteText(string name, string json)
+        public static void RecordBaselineCounts()
         {
+            lock (lastCounts)
+            {
+                lastCounts["notes.json"] = Notes != null ? Notes.Count : 0;
+                lastCounts["tasks.json"] = Tasks != null ? Tasks.Count : 0;
+                lastCounts["prompts.json"] = Prompts != null ? Prompts.Count : 0;
+                lastCounts["clips.json"] = Clips != null ? Clips.Count : 0;
+                lastCounts["cards.json"] = Cards != null ? Cards.Count : 0;
+                lastCounts["tagged.json"] = Tagged != null ? Tagged.Count : 0;
+                lastCounts["meta.json"] = Meta != null ? Meta.Count : 0;
+            }
+        }
+
+        static int SnapshotCount(object snapshot)
+        {
+            var col = snapshot as System.Collections.ICollection;
+            return col != null ? col.Count : -1;
+        }
+
+        public static void TakeDailySnapshotIfNeeded()
+        {
+            if (string.IsNullOrEmpty(Dir)) return;
+            string day = DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            string key = Dir + "|" + day;
+            if (string.Equals(lastDailySnapshotKey, key, StringComparison.OrdinalIgnoreCase)) return;
+            try
+            {
+                string root = SnapshotsDir;
+                string target = Path.Combine(root, "daily-" + day);
+                if (!Directory.Exists(target))
+                {
+                    bool any = false;
+                    foreach (var f in DailySnapshotFiles)
+                    {
+                        string src = Path.Combine(Dir, f);
+                        if (!File.Exists(src)) continue;
+                        if (!any) { Directory.CreateDirectory(target); any = true; }
+                        File.Copy(src, Path.Combine(target, f), true);
+                    }
+                    if (any) PruneDailySnapshots(root, 10);
+                }
+                if (Directory.Exists(target)) lastDailySnapshotKey = key;
+            }
+            catch (Exception ex) { App.Log("Daily snapshot: " + ex.Message); }
+        }
+
+        static void PruneDailySnapshots(string root, int keep)
+        {
+            try
+            {
+                if (!Directory.Exists(root)) return;
+                var dirs = new DirectoryInfo(root).GetDirectories("daily-*").OrderByDescending(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                for (int i = keep; i < dirs.Count; i++)
+                    try { dirs[i].Delete(true); } catch { }
+            }
+            catch { }
+        }
+
+        static void GuardShrinkBeforeWrite(string name, string existingPath, int newCount)
+        {
+            if (newCount < 0 || !File.Exists(existingPath)) return;
+            int prev = 0;
+            lock (lastCounts) { if (!lastCounts.TryGetValue(name, out prev)) prev = 0; }
+            if (prev >= 4 && newCount * 2 < prev)
+            {
+                try
+                {
+                    string root = SnapshotsDir;
+                    Directory.CreateDirectory(root);
+                    string stem = Path.GetFileNameWithoutExtension(name);
+                    string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 4);
+                    string dest = Path.Combine(root, "shrink-" + stem + "-" + stamp + ".json");
+                    File.Copy(existingPath, dest, true);
+                    App.Log("Shrink guard saved " + Path.GetFileName(dest) + " (" + name + ": " + prev + " -> " + newCount + ")");
+                    var old = new DirectoryInfo(root).GetFiles("shrink-*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(20).ToList();
+                    foreach (var f in old) try { f.Delete(); } catch { }
+                }
+                catch (Exception ex) { App.Log("Shrink guard: " + ex.Message); }
+            }
+        }
+
+        public static List<string> ListSnapshots()
+        {
+            var items = new List<string>();
+            try
+            {
+                string root = SnapshotsDir;
+                if (!Directory.Exists(root)) return items;
+                foreach (var d in new DirectoryInfo(root).GetDirectories("daily-*").OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase))
+                    items.Add(d.FullName);
+                foreach (var f in new DirectoryInfo(root).GetFiles("shrink-*.json").OrderByDescending(x => x.LastWriteTimeUtc))
+                    items.Add(f.FullName);
+            }
+            catch { }
+            return items;
+        }
+
+        static void WriteText(string name, string json, int itemCount = -1)
+        {
+            TakeDailySnapshotIfNeeded();
             string p = Path.Combine(Dir, name);
+            GuardShrinkBeforeWrite(name, p, itemCount);
             string tmp = p + ".tmp";
             File.WriteAllText(tmp, json, new UTF8Encoding(false));
             lock (recovered)
             {
                 // Do not replace a known-good recovery backup with the corrupt primary.
-                if (File.Exists(p)) File.Replace(tmp, p, recovered.Contains(name) ? null : p + ".bak", true);
-                else File.Move(tmp, p);
+                for (int attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        if (File.Exists(p)) File.Replace(tmp, p, recovered.Contains(name) ? null : p + ".bak", true);
+                        else File.Move(tmp, p);
+                        break;
+                    }
+                    catch (IOException) { if (attempt >= 4) throw; System.Threading.Thread.Sleep(100 * (attempt + 1)); }
+                    catch (UnauthorizedAccessException) { if (attempt >= 4) throw; System.Threading.Thread.Sleep(100 * (attempt + 1)); }
+                }
                 recovered.Remove(name);
             }
+            if (itemCount >= 0) lock (lastCounts) lastCounts[name] = itemCount;
         }
 
         // Background writer: the UI thread only takes a shallow snapshot; serialization and disk I/O
@@ -619,7 +758,7 @@ namespace StickyPro
                     if (pendingWrites.Count == 0) { writerBusy = false; System.Threading.Monitor.PulseAll(ioLock); return; }
                     var first = pendingWrites.First(); name = first.Key; snapshot = first.Value; pendingWrites.Remove(name);
                 }
-                try { WriteText(name, Js().Serialize(snapshot)); lock (ioLock) failedWrites.Remove(name); }
+                try { WriteText(name, Js().Serialize(snapshot), SnapshotCount(snapshot)); lock (ioLock) failedWrites.Remove(name); }
                 catch (Exception ex)
                 {
                     lock (ioLock) failedWrites.Add(name);
@@ -662,7 +801,7 @@ namespace StickyPro
         {
             // Async: o is already a snapshot, serialized on the worker. Sync (exit, backup, restore): serialize here.
             if (asyncSave) QueueWrite(name, o);
-            else { string json = Js().Serialize(o); FlushWrites(); WriteText(name, json); lock (ioLock) failedWrites.Remove(name); }
+            else { string json = Js().Serialize(o); FlushWrites(); WriteText(name, json, SnapshotCount(o)); lock (ioLock) failedWrites.Remove(name); }
         }
 
         static void Kick() { if (saveTimer != null) { saveTimer.Stop(); saveTimer.Start(); } }

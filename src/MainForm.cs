@@ -36,7 +36,7 @@ namespace StickyPro
         AccountsPage accountsPage;
         NavItem navAccounts;
         AgentsPage agents;
-        readonly NavItem navAgents, navTeam;
+        readonly NavItem navAgents, navTeam, navWorkspace;
 
         Panel PageWith(string title, Control inner)
         {
@@ -127,6 +127,12 @@ namespace StickyPro
             Ui.DarkScroll(navigation);
             nav.Controls.Add(navigation);
 
+            navWorkspace = new NavItem("\uE737", "Workspace");
+            navWorkspace.Dock = DockStyle.Top;
+            navWorkspace.Click += delegate { ShowWorkspaceMenu(navWorkspace.PointToScreen(new Point(Ui.S(8), navWorkspace.Height))); };
+            nav.Controls.Add(navWorkspace);
+            UpdateWorkspaceNav();
+
             keys = new Label();
             UpdateShortcutHelp();
 
@@ -188,6 +194,8 @@ namespace StickyPro
             AddNavPage("agents", navAgents, "Tools"); AddNavPage("team", navTeam, "Tools"); AddNavPage("terminals", navTerminals, "Tools"); AddNavPage("explorer", navExplorer, "Tools"); AddNavPage("markdown", navMarkdown, "Tools"); AddNavPage("browser", navBrowser, "Tools"); AddNavPage("documents", navDocs, "Tools"); AddNavPage("accounts", navAccounts, "Tools");
             AddNavPage("snip", navSnip, "Tools"); AddNavPage("chrome", navChrome, "Tools"); AddNavPage("power", navPower, "Tools");
             AddNavPage("system", navSystem, "System"); AddNavPage("cards", navCards, "System"); AddNavPage("activity", navActivity, "System"); AddNavPage("tagged", navTagged, "System");
+            // Team is hidden from the sidebar once (owner, 2026-11-26); right-click the sidebar > Hidden pages brings it back.
+            if (!Store.Settings.TeamHiddenOnce) { Store.Settings.TeamHiddenOnce = true; if (!Store.Settings.NavHidden.Contains("team")) Store.Settings.NavHidden.Add("team"); Store.MarkSettings(); }
             BuildNav();
             if (Ui.Nexus) { var support = new NavGroup("Support") { Dock = DockStyle.Bottom }; nav.Controls.Add(support); nav.Controls.SetChildIndex(support, 1); }
 
@@ -263,7 +271,49 @@ namespace StickyPro
         }
 
         // Pages in display order: Favorites first, then General / Tools / System in your order.
-        List<KeyValuePair<string, List<NavPage>>> NavLayout(bool includeHidden) { return NavModel.Layout(navPages, NavState.Of(Store.Settings), includeHidden); }
+        List<KeyValuePair<string, List<NavPage>>> NavLayout(bool includeHidden) { return NavModel.Layout(navPages, NavState.Of(Store.Settings), includeHidden, Store.Settings.WorkspaceMode); }
+
+        void UpdateWorkspaceNav()
+        {
+            if (navWorkspace == null || navWorkspace.IsDisposed) return;
+            string ws = NavModel.NormalizeWorkspace(Store.Settings.WorkspaceMode);
+            navWorkspace.Text = "Workspace";
+            navWorkspace.Badge = NavModel.WorkspaceLabel(ws, true);
+            navigationTips.SetToolTip(navWorkspace, "Workspace view: " + NavModel.WorkspaceLabel(ws, false) + " (click to switch)");
+            navWorkspace.Invalidate();
+        }
+
+        public void SetWorkspaceMode(string mode)
+        {
+            string ws = NavModel.NormalizeWorkspace(mode);
+            Store.Settings.WorkspaceMode = ws;
+            Store.MarkSettings();
+            UpdateWorkspaceNav();
+            BuildNav();
+            Status("Workspace: " + NavModel.WorkspaceLabel(ws, false));
+        }
+
+        void ShowWorkspaceMenu(Point at)
+        {
+            string cur = NavModel.NormalizeWorkspace(Store.Settings.WorkspaceMode);
+            var m = Ui.Menu();
+            foreach (var row in NavModel.WorkspaceModes)
+            {
+                string key = row[0];
+                var item = new ToolStripMenuItem(row[1], null, delegate { SetWorkspaceMode(key); }) { Checked = key == cur };
+                m.Items.Add(item);
+            }
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("Customize sidebar...", null, delegate { CustomizeNav(); });
+            Ui.ThemeMenu(m);
+            m.Show(at);
+        }
+
+        public void BuildRecordingInAssistant(string recordingId)
+        {
+            SetAssistant(true);
+            if (assistant != null) assistant.BuildRecording(recordingId);
+        }
 
         public void BuildNav()
         {
@@ -315,6 +365,14 @@ namespace StickyPro
                 }
                 m.Items.Add(hidden);
             }
+            var wsMenu = new ToolStripMenuItem("Workspace view");
+            string curWs = NavModel.NormalizeWorkspace(s.WorkspaceMode);
+            foreach (var row in NavModel.WorkspaceModes)
+            {
+                string wsKey = row[0];
+                wsMenu.DropDownItems.Add(new ToolStripMenuItem(row[1], null, delegate { SetWorkspaceMode(wsKey); }) { Checked = wsKey == curWs });
+            }
+            m.Items.Add(wsMenu);
             m.Items.Add("Customize sidebar...", null, delegate { CustomizeNav(); });
             m.Show(at);
         }
@@ -468,6 +526,7 @@ namespace StickyPro
                 case "markdown": control = markdown = new MarkdownPage(); break;
                 case "browser": control = browser = new BrowserPage(); break;
                 case "documents": control = documents = new DocumentsPage(); break;
+                // "mail" (MailPage) is switched off: it caused problems (owner, 2026-11-26).
                 case "accounts": control = accountsPage = new AccountsPage(); break;
                 default: return;
             }
@@ -525,6 +584,7 @@ namespace StickyPro
             var d = new Dictionary<string, object>
             {
                 { "page", p },
+                { "workspace_mode", NavModel.NormalizeWorkspace(Store.Settings.WorkspaceMode) },
                 { "loaded_pages", loadedPages.Keys.OrderBy(k => k).ToList() },
                 { "documents_current", docCur },
                 { "documents_tabs", docTabs },

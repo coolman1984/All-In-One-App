@@ -84,26 +84,32 @@ namespace StickyPro
             colorTheme.SelectedIndexChanged += delegate { ShowAccent(); };
             Row(t, "Color theme", colorTheme);
             uiFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+            uiFont.BeginUpdate();
             uiFont.Items.Add("(default: Segoe UI)");
             foreach (var n in new[] { "Segoe UI", "Segoe UI Variable Text", "Calibri", "Arial", "Tahoma", "Verdana", "Bahnschrift", "Consolas", "Cascadia Code", "Microsoft Sans Serif" })
-                using (var probe = new Font(n, 10f)) if (probe.Name == n) uiFont.Items.Add(n);
+                if (Ui.Installed(n)) uiFont.Items.Add(n);
+            uiFont.EndUpdate();
             int ui = uiFont.Items.IndexOf(Store.Settings.UiFont); uiFont.SelectedIndex = ui > 0 ? ui : 0;
             Row(t, "App font", uiFont);
             uiSize = new NumericUpDown { Minimum = 8, Maximum = 16, DecimalPlaces = 1, Increment = 0.5m, Value = (decimal)Math.Max(8f, Math.Min(16f, Store.Settings.UiFontSize)) };
             Row(t, "App font size", uiSize);
             uiSize.AccessibleDescription = "The main window reopens after you save a font change.";
             headFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+            headFont.BeginUpdate();
             headFont.Items.Add("(same as the app font)");
             foreach (var n in new[] { "Segoe UI", "Segoe UI Semibold", "Segoe UI Variable Display", "Bahnschrift", "Calibri", "Cambria", "Georgia", "Arial", "Verdana", "Trebuchet MS", "Cascadia Code" })
                 if (Ui.Installed(n)) headFont.Items.Add(n);
+            headFont.EndUpdate();
             int hf = headFont.Items.IndexOf(Store.Settings.HeadingFont); headFont.SelectedIndex = hf > 0 ? hf : 0;
             Row(t, "Heading font", headFont);
             headScale = new NumericUpDown { Minimum = 85, Maximum = 140, Increment = 5, Value = (decimal)Math.Round(Math.Max(0.85f, Math.Min(1.4f, Store.Settings.HeadingScale)) * 100) };
             Row(t, "Heading size (%)", headScale);
             monoFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+            monoFont.BeginUpdate();
             monoFont.Items.Add("(default: Cascadia Mono / Consolas)");
             foreach (var n in new[] { "Cascadia Mono", "Cascadia Code", "Consolas", "Lucida Console", "Courier New", "JetBrains Mono", "Fira Code", "Source Code Pro" })
                 if (Ui.Installed(n)) monoFont.Items.Add(n);
+            monoFont.EndUpdate();
             int mf = monoFont.Items.IndexOf(Store.Settings.MonoFont); monoFont.SelectedIndex = mf > 0 ? mf : 0;
             Row(t, "Code font", monoFont);
             monoSize = new NumericUpDown { Minimum = 7, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, Value = (decimal)Math.Max(7f, Math.Min(20f, Store.Settings.MonoFontSize)) };
@@ -138,7 +144,9 @@ namespace StickyPro
             keepAwake = new CheckBox { Text = "Keep the PC and display awake", AutoSize = true, Checked = Awake.On };
             Row(t, "Awake", keepAwake);
             fontName = new ComboBox(); fontName.DropDownStyle = ComboBoxStyle.DropDownList;
-            foreach (var f in FontFamily.Families) { using (f) fontName.Items.Add(f.Name); }
+            fontName.BeginUpdate();
+            fontName.Items.AddRange(Ui.InstalledFontFamilies());
+            fontName.EndUpdate();
             int fi = fontName.Items.IndexOf(Store.Settings.NoteFontName);
             fontName.SelectedIndex = fi >= 0 ? fi : Math.Max(0, fontName.Items.IndexOf("Segoe UI"));
             Row(t, "Font for notes and prompts", fontName);
@@ -212,6 +220,7 @@ namespace StickyPro
             var dataBar = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
             dataBar.Controls.Add(Ui.Btn("Back up all data...", delegate { Backup.Export(this); }));
             dataBar.Controls.Add(Ui.Btn("Restore a backup...", delegate { if (Backup.Import(this)) DialogResult = DialogResult.Cancel; }));
+            dataBar.Controls.Add(Ui.Btn("Snapshots...", delegate { ShowSnapshots(); }));
             Row(t, "Notes, prompts, clips, cards, settings", dataBar);
             var whereBar = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
             var where = new Label { AutoSize = true, MaximumSize = new Size(Ui.S(280), 0), ForeColor = Ui.Muted, Text = Store.Dir, Margin = new Padding(0, Ui.S(6), Ui.S(8), Ui.S(4)) };
@@ -302,6 +311,55 @@ namespace StickyPro
         {
             if (accentSwatch != null) accentSwatch.Invalidate();
             accentBtn.Text = string.IsNullOrEmpty(accentHex) ? "Theme color" : accentHex.ToUpperInvariant();
+        }
+
+        void ShowSnapshots()
+        {
+            var items = Store.ListSnapshots();
+            using (var dlg = Ui.Dialog("Automatic Snapshots (Daily & Shrink Guard)", 540, 380))
+            {
+                var info = new Label { Dock = DockStyle.Top, Height = Ui.S(36), Padding = new Padding(Ui.S(12), Ui.S(8), Ui.S(12), 0), ForeColor = Ui.Muted,
+                    Text = "All in One keeps up to 10 daily snapshots and saves pre-shrink safety copies automatically." };
+                var list = new ListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false };
+                foreach (var p in items)
+                {
+                    bool isDir = System.IO.Directory.Exists(p);
+                    list.Items.Add((isDir ? "[Daily]  " : "[Shrink] ") + System.IO.Path.GetFileName(p));
+                }
+                if (items.Count == 0) list.Items.Add("(No snapshots yet — created automatically on your first save each day.)");
+                else list.SelectedIndex = 0;
+                var host = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Ui.S(12), Ui.S(4), Ui.S(12), Ui.S(8)) };
+                host.Controls.Add(list);
+
+                var bar = LayoutKit.Actions(DockStyle.Bottom);
+                var open = Ui.Btn("Open folder", delegate
+                {
+                    try { System.IO.Directory.CreateDirectory(Store.SnapshotsDir); System.Diagnostics.Process.Start("explorer.exe", "\"" + Store.SnapshotsDir + "\""); } catch { }
+                });
+                var restore = Ui.Btn("Restore selected daily...", delegate
+                {
+                    int idx = list.SelectedIndex;
+                    if (idx < 0 || idx >= items.Count || !System.IO.Directory.Exists(items[idx]))
+                    { MessageBox.Show(dlg, "Select a [Daily] snapshot folder to restore (or open folder to copy an individual [Shrink] JSON file).", App.Name); return; }
+                    try
+                    {
+                        Backup.Validate(items[idx]);
+                        if (MessageBox.Show(dlg, "Restore daily snapshot \"" + System.IO.Path.GetFileName(items[idx]) + "\" and restart?", App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                        Backup.Stage(items[idx], Store.Dir);
+                        dlg.DialogResult = DialogResult.OK;
+                        DialogResult = DialogResult.Cancel;
+                        App.I.RestartNow();
+                    }
+                    catch (Exception ex) { MessageBox.Show(dlg, "Restore failed: " + ex.Message, App.Name); }
+                }, true);
+                restore.Enabled = items.Any(p => System.IO.Directory.Exists(p));
+                var close = Ui.Btn("Close", null); close.DialogResult = DialogResult.Cancel;
+                bar.Controls.AddRange(new Control[] { restore, open, close });
+                dlg.CancelButton = close;
+                dlg.Controls.Add(host); dlg.Controls.Add(info); dlg.Controls.Add(bar);
+                Ui.Theme(dlg);
+                dlg.ShowDialog(this);
+            }
         }
 
         void MoveData(Label where)

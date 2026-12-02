@@ -165,14 +165,22 @@ namespace StickyPro
                     object item = null;
                     try
                     {
-                        // Item is a parameterized property in the Office object models.
-                        item = coll.GetType().InvokeMember("Item", System.Reflection.BindingFlags.GetProperty, null, coll, new object[] { i });
+                        // Item is a parameterized property in Excel/PowerPoint and a method in some Word COM builds.
+                        item = coll.GetType().InvokeMember("Item", System.Reflection.BindingFlags.GetProperty | System.Reflection.BindingFlags.InvokeMethod, null, coll, new object[] { i });
                         string full = (string)item.GetType().InvokeMember("FullName", System.Reflection.BindingFlags.GetProperty, null, item, null);
                         if (!string.IsNullOrEmpty(full) && (full.Contains("\\") || full.Contains("/")))
                         {
                             into.Add(full);
                             officeProc[full] = label;
                         }
+                    }
+                    catch (Exception itemEx)
+                    {
+                        var itemCom = (itemEx.InnerException ?? itemEx) as COMException;
+                        uint itemHr = itemCom != null ? (uint)itemCom.ErrorCode : 0;
+                        // A document closed mid-loop shifts Count/Item indices; skip just that slot.
+                        if (itemHr == 0x8002000B) continue;
+                        throw;
                     }
                     finally { if (item != null) Marshal.ReleaseComObject(item); }
                 }
@@ -181,12 +189,16 @@ namespace StickyPro
             {
                 // Reflection wraps COM errors. A failed read is not evidence of closure.
                 foreach (var kv in officeProc.Where(kv => kv.Value == label && officeOpen.Contains(kv.Key))) into.Add(kv.Key);
-                var com = (ex.InnerException ?? ex) as COMException;
+                var inner = ex.InnerException ?? ex;
+                var com = inner as COMException;
                 uint hr = com != null ? (uint)com.ErrorCode : 0;
                 // Normal states, not errors: not running (MK_E_UNAVAILABLE), busy (RPC_E_CALL_REJECTED / SERVERCALL_RETRYLATER),
-                // just closed (RPC_E_DISCONNECTED), no document yet (DISP_E_MEMBERNOTFOUND). Busy: wait 20 s before asking again.
+                // just closed/restarting (RPC_E_DISCONNECTED / RPC_S_SERVER_UNAVAILABLE / RPC_S_CALL_FAILED / IDispatch),
+                // no document yet (DISP_E_MEMBERNOTFOUND / DISP_E_BADINDEX). Busy: wait 20 s before asking again.
                 if (hr == 0x80010001 || hr == 0x8001010A) busyUntil[label] = DateTime.UtcNow.AddSeconds(20);
-                else if (hr != 0x800401E3 && hr != 0x80010108 && hr != 0x80020003) LogOnce(label + " read: " + (ex.InnerException ?? ex).Message);
+                else if (hr != 0x800401E3 && hr != 0x80010108 && hr != 0x80020003 && hr != 0x8002000B && hr != 0x800706BA && hr != 0x800706BE
+                    && inner.Message.IndexOf("IDispatch", StringComparison.OrdinalIgnoreCase) < 0)
+                    LogOnce(label + " read: " + inner.Message);
             }
             finally
             {

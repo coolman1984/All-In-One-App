@@ -3,6 +3,26 @@
 Short, proven lessons. Read before working on the app; add a new one whenever something is learned, fixed or improved.
 Format: what happened -> cause (proven) -> rule.
 
+## Browser tests from a sandboxed agent session
+
+- When the agent shell is sandboxed (spawn EPERM, pipe "access denied"), WebView2 started from it crashes (msedgewebview2 breakpoint 0x80000003) and the crash dialog lands on the owner's desktop. -> Do not run WebView2 tests or launch the app from a sandboxed session; ask the owner to start the app.
+- Any page that creates a WebView2 environment must call `WebViewHost.Runtime()` first; otherwise the loader folder can no longer be set and later pages (Browser) may fail.
+## Knox mail (.mysingle) through Word
+
+- Measure protected headers and full messages separately. One live Word COM header read finished in 19.3 seconds, while a full-message probe reached its 30-second limit.
+
+- Word returned CR LF pairs for one .mysingle and CR alone for another; turning every CR into CR LF doubled line ends and broke the MIME header split (no subject). -> Normalize with `Mail.WordLines` (CR LF -> CR, LF -> CR, then CR -> CR LF).
+- Outlook `OpenSharedItem` opens only .msg/.ics/.vcf. Use a hidden, read-only Word session as the COM route when the direct MIME reader cannot read a file. A header-only Word range still requires opening the whole document. Keep large files out of background batches so an open large message cannot hold up a new selection.
+- The previous index wrote ten TSV columns and required eleven on reload. Validate individual ten-column rows and reuse headers matching path, size and modification time. Append only changed rows and keep interrupted trailing records separate from later writes.
+- A page constructor that sets `Visible = false` fires `OnVisibleChanged` before later fields exist -> guard fields in `OnVisibleChanged`.
+## Office COM, PDF extraction & desktop capture
+- **Word PDF converter (`PDF Files`) failed on corporate PCs and `TryExtractPdfTextFallback` returned empty text on Word-exported PDFs.** -> Corporate NASCA DRM auto-encrypts `.pdf` files written by `WINWORD.EXE` under `D:\WORK\...` (`<## NASCA DRM FILE - VER1.00 ##>`), which Word's PDF Reflow converter cannot open; and plain Word-exported PDFs encode text as `<hex>` glyph IDs with `/ToUnicode` CMap tables (`beginbfchar`/`beginbfrange`), not ASCII `(literal)` strings. -> Decode `/ToUnicode` CMap + `<hex>` strings (including spaces) in `OfficeCom.TryExtractPdfTextFallback`, and export synthetic plain-PDF test fixtures to `%TEMP%` outside DRM-monitored work folders.
+- **`ActivityMonitor.ReadOffice` logged `'Item' is not a property.`, `DISP_E_BADINDEX`, and RPC disconnect errors during normal Office use.** -> Word COM exposes `Documents.Item(index)` as a method rather than a property in some Office builds, and closing a document mid-poll shifts indices or disconnects RPC. -> Invoke `Item` with `BindingFlags.GetProperty | BindingFlags.InvokeMethod`, skip `DISP_E_BADINDEX` per item, and treat transient RPC/IDispatch closing errors as normal states.
+- **`TeamRemote.CaptureScreen()` threw `Win32Exception: The handle is invalid` when the desktop DC was unavailable (locked screen, UAC, or non-interactive session) and leaked `EncoderParameters` per frame.** -> Guard `CopyFromScreen` against `Win32Exception` with a clean fallback frame so remote sharing never crashes on UAC/lockscreen, and dispose `EncoderParameters`/`EncoderParameter` in `using` blocks.
+- **`OwnedMenu` threw `Fatal: ObjectDisposedException` after `Closed` scheduled `Later(250, () => m.Dispose())`.** -> Guard delayed menu disposal with `if (!m.IsDisposed && !m.Visible) m.Dispose();`.
+- **Opening a link or Live Canvas (`BrowserPage.Open` / `OpenOrReloadFile` / `OpenPath`) before visiting `Browser` wiped saved `BrowserTabs` and skipped `WebViewHost.Runtime()`.** -> Always run `EnsureStarted` (restoring `Store.Settings.BrowserTabs` with `SaveTabs` suppressed and calling `WebViewHost.Runtime()`) before `AddTab`, and append rather than overwrite `BrowserTabs` when `Open(url)` runs before Browser initializes.
+- **GDI+ `new LinearGradientBrush(rect, ...)` throws `System.OutOfMemoryException` when `rect.Width <= 0 || rect.Height <= 0`.** -> Always guard non-positive rectangle bounds in custom paint handlers (`TermPreview.OnPaint`, `Overlay` tiles) before constructing gradient brushes.
+- **`build.ps1` and `Install.Run()` missed running elevated `AllInOne.exe` instances because `Get-Process.Path` / `Process.MainModule` is `$null` or throws `Win32Exception` (`AccessDenied`).** -> Signal the named `StickyNotesPro_Exit_v1` event whenever any `AllInOne` process is running (including `.Path -eq $null`) and verify the target EXE is unlocked before overwriting. Also use `DataFiles.CopyBackupTree` in `Install.CopyDataIfNew()` so active `vault.db` WAL data is snapshotted safely.
 ## Whole-app visual checks
 
 - The compact-layout repair fixed clipped controls while leaving repeated pills and equal-weight actions on screen. Compare screenshots against the prior revision and inspect shared controls. Put live work first and reserve accent colors for actionable state.
@@ -76,6 +96,7 @@ Format: what happened -> cause (proven) -> rule.
   Location only when it differs, Ui.Debounce heavy layouts (~90 ms). Profile results vary: use the median of 3 runs.
 
 ## Agent CLIs (Agents page)
+- Antigravity CLI expects a duration unit for `--print-timeout`, for example `240s`. A bare number exits before the model request is sent.
 - A provider can appear more than once with different logins. Apply its account home to the child process, and key
   both resume IDs and seen-message offsets by account. Keep the original key for chats using the CLI default.
 - The installed Cline npm package exposed 6,772 provider/model pairs through its local registry. Enumerate the
@@ -110,6 +131,8 @@ Format: what happened -> cause (proven) -> rule.
 - .NET HttpWebRequest ignores HTTPS_PROXY. -> Set `req.Proxy = new WebProxy(env)` + Tls12 (npm registry check 8 s).
 
 ## Windows / UI
+- Chrome capture can return the desktop background when Windows marks the window as excluded from capture. Read the requested tab through the Windows accessibility tree when it is exposed.
+- If Copy in Claude returns no text, find the latest user message by its Edit control. Read the text nodes in order, including line breaks, then verify the exact text through the destination app.
 - Excel COM registration can be present while `Excel.Application` activation fails with `0x80080005`. Run a standalone activation without a workbook or app assembly to check the host before attributing an Office fixture failure to the app.
 - A saved Markdown Split view tried to set its divider before docking and prevented the page from opening. Wait until
   both panels fit before positioning the divider. Exercise saved modes through the main window as well as standalone controls.
@@ -209,6 +232,10 @@ Format: what happened -> cause (proven) -> rule.
 - `Environment.TickCount` turns negative after 24.9 days uptime -> use a Stopwatch for timeouts.
 
 ## Build / tests
+- **Daily snapshot cache key locked out day-one snapshots on a fresh folder.** `TakeDailySnapshotIfNeeded` ran before creating `notes.json`, saw no existing files, and still set `lastDailySnapshotKey = Dir|YYYY-MM-DD`. -> Only record `lastDailySnapshotKey` after `Directory.Exists(target)` confirms a snapshot folder actually exists.
+- **`SettingsForm` took ~2.8 s to open because it enumerated `FontFamily.Families` and probed 30+ `new Font(...)` objects synchronously on the UI thread.** -> Cache `Ui.Installed()` and `Ui.InstalledFontFamilies()` once (pre-warmed on a background thread after startup) and populate combo boxes with `BeginUpdate()`/`AddRange()`.
+- **Edge WebView2 keyboard CDP calls (`Input.dispatchKeyEvent`/`Input.insertText`) can stall when a modal dialog is open or the renderer is inactive.** -> Fail fast when `DialogOpen` is true and send a bounded `Page.bringToFront` + control focus before keyboard steps, while still refusing to replay keys on timeout.
+- **In Windows PowerShell 5.1 reflection tests, `Join-Path` returns a `PSObject`-wrapped string whose `.BaseObject` property evaluates empty via ETS.** -> Unwrap CLR arguments with `$v.PSObject.BaseObject` before calling `MethodInfo.Invoke`.
 - Verify the decompressed recorder resource against the intended executable. A successful build packed the package manager's forwarding executable. A successful recorder shutdown test exercises process lifecycle, while a portable acceptance test must produce and reopen a recording on a clean machine.
 - **Passing tests describe the artifact that ran.** Record the tested build or source ZIP, verify an extracted source tree, and smoke-test the exact release executable. Keep later workspace changes and provider tests with stand-ins distinct from shipped and live evidence.
 - **The capture test passed against an old executable in the workspace.** Use the current test-build filename and

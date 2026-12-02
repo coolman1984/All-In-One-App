@@ -925,6 +925,7 @@ namespace StickyPro
         static void DrawGlyphTile(Graphics g, RectangleF r, string glyph, bool subtle)
         {
             var rr = Rectangle.Round(r);
+            if (rr.Width <= 0 || rr.Height <= 0) return;
             bool dark = Ui.Dark;
             using (var path = Ui.Round(rr, Math.Max(2, (int)(rr.Width * 0.22f * Ui.RadiusScale))))
             {
@@ -932,7 +933,7 @@ namespace StickyPro
                 else using (var br = new LinearGradientBrush(rr, Ui.Mix(Ui.AccentFill, Color.White, 0.25), Ui.AccentFill, 90f)) g.FillPath(br, path);
             }
             var f = Ui.Icon((float)Math.Round(Math.Max(7f, rr.Width * 0.36f / Ui.Scale) * 2) / 2f);
-            using (var br = new SolidBrush(subtle ? (dark ? Color.FromArgb(235, 235, 240) : Color.FromArgb(40, 40, 48)) : Color.White))
+            using (var br = new SolidBrush(subtle ? (dark ? Color.FromArgb(235, 235, 240) : Color.FromArgb(40, 40, 48)) : Color.FromArgb(255, 255, 255)))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 g.DrawString(glyph, f, br, r, sf);
         }
@@ -940,6 +941,7 @@ namespace StickyPro
         static void DrawExitTile(Graphics g, RectangleF r)
         {
             var rr = Rectangle.Round(r);
+            if (rr.Width <= 0 || rr.Height <= 0) return;
             using (var path = Ui.Round(rr, Math.Max(2, (int)(rr.Width * 0.22f * Ui.RadiusScale))))
             using (var br = new LinearGradientBrush(rr, Color.FromArgb(240, 96, 96), Color.FromArgb(200, 50, 56), 90f)) g.FillPath(br, path);
             var f = Ui.Icon((float)Math.Round(Math.Max(7f, rr.Width * 0.38f / Ui.Scale) * 2) / 2f);

@@ -82,6 +82,7 @@ namespace StickyPro
 
             Store.PromptsChanged += Snippets.Update;
             Snippets.Update();
+            Ui.Later(2000, () => { Term.WarmupAsync(); System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { Ui.InstalledFontFamilies(); } catch { } }); });
             Ui.Later(3000, ActivityMonitor.Start);
             Ui.Later(4000, () => { try { CronEngine.Start(); } catch (Exception ex) { Log("Cron engine: " + ex.Message); } });
 

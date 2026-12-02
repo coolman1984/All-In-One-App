@@ -51,10 +51,13 @@ namespace StickyPro
         {
             try
             {
+                if (WebViewHost.Runtime() == null) return;
                 string profile = Path.Combine(Store.Dir, "browser", "reader");
                 Directory.CreateDirectory(profile);
                 var env = await CoreWebView2Environment.CreateAsync(null, profile, null);
+                if (IsDisposed || web.IsDisposed) return;
                 await web.EnsureCoreWebView2Async(env);
+                if (IsDisposed || web.IsDisposed || web.CoreWebView2 == null) return;
                 var core = web.CoreWebView2;
                 core.Settings.AreDevToolsEnabled = false;
                 core.Settings.IsStatusBarEnabled = false;
